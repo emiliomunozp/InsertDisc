@@ -1,6 +1,4 @@
 import Foundation
-import CoreText
-import CoreGraphics
 
 extension Pelicula {
     func dibujar() {
@@ -88,7 +86,7 @@ extension Pelicula {
         } }
     }
 
-    /// Texto con CoreText, sin suavizado, a índices de paleta.
+    /// Texto sin suavizado, a índices de paleta.
     private func textoRasterizado(_ m: Miembro, _ w: Int, _ h: Int, _ d: DatosSprite) -> Mapa8? {
         let clave = "\(m.num)/\(m.version)/\(w)x\(h)"
         if let x = j.cacheTexto[clave], x.0 === m { return x.1 }
@@ -103,28 +101,7 @@ extension Pelicula {
             }
         }
         if let c = m.colorTexto { color = c }
-        var f = CTFontCreateWithName("Helvetica" as CFString, CGFloat(tam), nil)
-        var rasgos: CTFontSymbolicTraits = []
-        if negrita { rasgos.insert(.traitBold) }
-        if cursiva { rasgos.insert(.traitItalic) }
-        if let g = CTFontCreateCopyWithSymbolicTraits(f, CGFloat(tam), nil, rasgos, rasgos) { f = g }
-        var al: CTTextAlignment = m.esp.i16(4) == 1 ? .center : m.esp.i16(4) == -1 ? .right : .left
-        let ps = withUnsafeBytes(of: &al) { p -> CTParagraphStyle in
-            var s = CTParagraphStyleSetting(spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: p.baseAddress!)
-            return CTParagraphStyleCreate(&s, 1)
-        }
-        let at = NSAttributedString(string: m.texto, attributes: [
-            NSAttributedString.Key(kCTFontAttributeName as String): f,
-            NSAttributedString.Key(kCTParagraphStyleAttributeName as String): ps,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1)])
-        var gris = [UInt8](repeating: 0, count: w * h)
-        gris.withUnsafeMutableBytes { p in
-            guard let ctx = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0) else { return }
-            ctx.setShouldAntialias(false); ctx.setAllowsAntialiasing(false)
-            let alto = h + tam * 2
-            let marco = CTFramesetterCreateFrame(CTFramesetterCreateWithAttributedString(at), CFRange(), CGPath(rect: CGRect(x: 0, y: h - alto, width: w, height: alto), transform: nil), nil)
-            CTFrameDraw(marco, ctx)
-        }
+        guard let gris = rasterizarTexto(m.texto, w, h, tam: tam, negrita: negrita, cursiva: cursiva, alineacion: m.esp.i16(4)) else { return nil }
         let c = UInt8(color == 0 ? 0 : color)
         let mapa = Mapa8(w: w, h: h, px: gris, unBit: true)
         for i in mapa.px.indices { mapa.px[i] = gris[i] > 127 ? 255 : 0 }

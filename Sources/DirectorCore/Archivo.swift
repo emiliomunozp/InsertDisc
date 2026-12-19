@@ -29,26 +29,31 @@ final class ArchivoRIFX {
     private(set) var res: [(tag: String, len: Int, off: Int)] = []
     private(set) var hijos: [Int: [String: Int]] = [:]
 
-    init?(_ data: [UInt8]) {
+    /// `base`: dónde empieza la película dentro de `data` (distinto de 0 en los proyectores .EXE).
+    /// Las películas guardadas en Windows llevan el índice en little-endian; los datos siempre van en big-endian.
+    init?(_ data: [UInt8], base: Int = 0) {
         b = Bytes(data)
-        guard tag(0) == "RIFX", tag(12) == "imap" else { return nil }
-        let mm = b.u32(24)
+        let le = b.tag(base) == "XFIR", b = self.b
+        func tag(_ o: Int) -> String { let t = b.tag(o); return le ? String(t.reversed()) : t }
+        func u16(_ c: Bytes, _ o: Int) -> Int { le ? c.u8(o) | c.u8(o + 1) << 8 : c.u16(o) }
+        func u32(_ c: Bytes, _ o: Int) -> Int { le ? u16(c, o) | u16(c, o + 2) << 16 : c.u32(o) }
+        guard tag(base) == "RIFX", tag(base + 12) == "imap" else { return nil }
+        let mm = u32(b, base + 24)
         guard tag(mm) == "mmap" else { return nil }
-        let hl = b.u16(mm + 8), el = b.u16(mm + 10), used = b.u32(mm + 16)
+        let hl = u16(b, mm + 8), el = u16(b, mm + 10), used = u32(b, mm + 16)
         guard el >= 12, used < 1_000_000 else { return nil }
         for i in 0..<used {
             let o = mm + 8 + hl + i * el
-            res.append((tag(o), b.u32(o + 4), b.u32(o + 8)))
+            res.append((tag(o), u32(b, o + 4), u32(b, o + 8)))
         }
         for i in todos("KEY*") {
-            let k = chunk(i), es = k.u16(0)
-            for j in 0..<min(k.u32(8), k.count / max(es, 1)) {
-                let p = 12 + j * es
-                hijos[k.u32(p + 4), default: [:]][k.tag(p + 8)] = k.u32(p)
+            let k = chunk(i), es = u16(k, 0)
+            for j in 0..<min(u32(k, 8), k.count / max(es, 1)) {
+                let p = 12 + j * es, t = k.tag(p + 8)
+                hijos[u32(k, p + 4), default: [:]][le ? String(t.reversed()) : t] = u32(k, p)
             }
         }
     }
-    private func tag(_ o: Int) -> String { b.tag(o) }
     func todos(_ t: String) -> [Int] { res.indices.filter { res[$0].tag == t && res[$0].len > 0 } }
     func ultimo(_ t: String) -> Bytes? { todos(t).last.map(chunk) }
     func chunk(_ i: Int) -> Bytes {

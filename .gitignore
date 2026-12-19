@@ -1,18 +1,28 @@
-# Lista blanca: solo se publica lo que aparece aquí.
-# Así no puede colarse ningún archivo de los juegos originales.
+# Allowlist: only what is named here gets published,
+# so no file from an original game can slip in.
 *
-!.gitignore
-!README.md
-!LICENSE
-!construir.sh
-!Motor/
-!Motor/Package.swift
-!Motor/icono.png
-!Motor/Sources/
-!Motor/Sources/**
-!herramientas/
-!herramientas/*.py
-!Juegos/
-!Juegos/*/
-!Juegos/*/juego.json
+!/.gitignore
+!/README.md
+!/README.es.md
+!/LICENSE
+!/Package.swift
+!/build-mac.sh
+!/icon.png
+!/screenshot.png
+!/.github/
+!/.github/workflows/
+!/.github/workflows/*.yml
+!/Sources/
+!/Sources/**
+!/windows/
+!/windows/app.rc
+!/windows/app.manifest
+!/windows/icon.ico
+!/demo/
+!/demo/DEMO.DIR
+!/tools/
+!/tools/*.py
+!/games/
+!/games/*/
+!/games/*/game.json
 .DS_Store

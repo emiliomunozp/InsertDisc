@@ -1,0 +1,69 @@
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift
+        uses: compnerd/gha-setup-swift@main
+        with: { source: swift.org, swift-version: swift-6.1-release, swift-build: 6.1-RELEASE }
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Icon and manifest
+        working-directory: windows
+        run: rc /fo app.res app.rc
+      - name: Build
+        run: swift build -c release
+      - name: Engine test
+        run: |
+          $p = ".build\release\Pruebas.exe"
+          mkdir shots | Out-Null
+          & $p demo\DEMO.DIR ABRIR t:0.5 f:shots\engine1.png c:320,190 t:0.5 f:shots\engine2.png | Tee-Object -Variable o
+          if (-not ($o -match 'DEMO.DIR c2')) { throw 'the click did not reach frame 2' }
+          & $p PORTADA shots\home.png
+      - name: Package
+        run: |
+          $d = "InsertDisc"; mkdir $d | Out-Null
+          copy .build\release\InsertDisc.exe $d
+          copy LICENSE, demo\DEMO.DIR $d
+          # Runtime DLLs: follow the imports, starting from the app.
+          $dirs = $env:Path -split ';' | Where-Object { $_ -match 'Swift' -and (Test-Path $_) }
+          $todo = [System.Collections.Queue]::new(); $todo.Enqueue("$d\InsertDisc.exe"); $seen = @{}
+          while ($todo.Count) {
+            foreach ($l in (dumpbin /dependents $todo.Dequeue())) {
+              if ($l -match '^\s+(\S+\.dll)\s*$' -and -not $seen[$matches[1]]) {
+                $n = $matches[1]; $seen[$n] = 1
+                $f = $dirs | ForEach-Object { Join-Path $_ $n } | Where-Object { Test-Path $_ } | Select-Object -First 1
+                if (-not $f -and $n -match '^(vcruntime|msvcp|concrt)') { $f = "$env:SystemRoot\System32\$n" }
+                if ($f) { copy $f $d; $todo.Enqueue($f) }
+              }
+            }
+          }
+          Get-ChildItem $d | Format-Table Name, Length
+      - name: Run the real window
+        run: |
+          # Only Windows' own folders in PATH: proves that the package is self-contained.
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r); public struct R { public int l, t, r, b; } }'
+          function Shot($f) { $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd\shots\$f.png") }
+          function Click($h, $x, $y) { $r = New-Object U+R; [void][U]::GetClientRect($h, [ref]$r); $l = [IntPtr]([int]($x * $r.r / 640) + 65536 * [int]($y * $r.b / 480)); [void][U]::PostMessage($h, 0x201, [IntPtr]1, $l); Start-Sleep -Milliseconds 200; [void][U]::PostMessage($h, 0x202, [IntPtr]0, $l); Start-Sleep 1 }
+          $p = Start-Process InsertDisc\InsertDisc.exe -PassThru; Start-Sleep 5
+          if ($p.HasExited) { throw "closed on start: $($p.ExitCode)" }
+          Shot window-home
+          Click $p.MainWindowHandle 320 358; Start-Sleep 2; Shot window-dialog; $p.Kill()
+          $p = Start-Process InsertDisc\InsertDisc.exe -ArgumentList "$pwd\demo\DEMO.DIR" -PassThru; Start-Sleep 5
+          Shot window-game1
+          Click $p.MainWindowHandle 320 190; Shot window-game2
+          if ($p.HasExited) { throw "closed while playing: $($p.ExitCode)" }
+          [void]$p.CloseMainWindow(); if (-not $p.WaitForExit(8000)) { throw 'did not close' }
+          "exit code $($p.ExitCode)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }
+      - uses: actions/upload-artifact@v4
+        with: { name: InsertDisc-Windows, path: InsertDisc }

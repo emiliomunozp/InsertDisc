@@ -4,36 +4,53 @@
 //   f:FICHERO.png  captura   d  volcado de sprites   g:NOMBRE  global   e:ETIQUETA  saltar   mayus:0/1
 import Foundation
 import DirectorCore
-import ImageIO
-import UniformTypeIdentifiers
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let a = CommandLine.arguments
-guard a.count > 2 else { print("uso: Pruebas <carpeta> <PELICULA> [órdenes]"); exit(2) }
+var imagen: ([UInt8], Int, Int) = ([], 0, 0)
+guard a.count > 2 else { print("uso: Pruebas <carpeta> <PELICULA> [órdenes]\n     Pruebas <juego.exe> ABRIR [órdenes]"); exit(2) }
 final class Nulo: SalidaAudio {
     func tocar(_ c: Int, _ s: Sonido) { if ProcessInfo.processInfo.environment["VER"] != nil { print("   ♪\(c) \(s.nombre) \(String(format: "%.1f", s.duracion))s") } }
     func parar(_ c: Int) {}
     func volumen(_ c: Int, _ v: Float) {}
 }
-let reloj = RelojVirtual(), j = Reproductor(carpeta: URL(fileURLWithPath: a[1]), reloj: reloj), nulo = Nulo()
+if a[1] == "PORTADA" { imagen = (Portada.dibujar(), Portada.w, Portada.h); guardar(a[2]); exit(0) }
+let reloj = RelojVirtual(), nulo = Nulo(), destino = URL(fileURLWithPath: a[1])
+func preparar() -> Reproductor {
+    guard a[2] == "ABRIR" else { return Reproductor(carpeta: destino, reloj: reloj) }
+    do { return Reproductor(juego: try Juego(abrir: destino), reloj: reloj) } catch { print("no se puede abrir: \(error)"); exit(1) }
+}
+let j = preparar()
 j.audio = nulo
 j.alAvisar = { print("  ! \($0)") }
-var imagen: ([UInt8], Int, Int) = ([], 0, 0)
 j.alPresentar = { imagen = ($0, $1, $2) }
 j.alImprimir = { _, w, h in print("  impresión \(w)x\(h)") }
 
+/// PNG de 8 bits con paleta y bloques sin comprimir: no necesita bibliotecas.
 func guardar(_ ruta: String) {
     let (p, w, h) = imagen
     guard w > 0 else { return }
-    var rgb = [UInt8](); rgb.reserveCapacity(w * h * 4)
-    for i in p { let c = Paleta.mac[Int(i)]; rgb += [c.0, c.1, c.2, 255] }
-    let prov = CGDataProvider(data: Data(rgb) as CFData)!
-    let img = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
-                      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: prov, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
-    let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: ruta) as CFURL, UTType.png.identifier as CFString, 1, nil)!
-    CGImageDestinationAddImage(d, img, nil); CGImageDestinationFinalize(d)
+    func be(_ v: UInt32) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: v >> (24 - 8 * UInt32($0))) } }
+    func crc(_ d: [UInt8]) -> UInt32 {
+        var c: UInt32 = 0xffff_ffff
+        for b in d { c ^= UInt32(b); for _ in 0..<8 { c = c & 1 != 0 ? 0xedb8_8320 ^ c >> 1 : c >> 1 } }
+        return ~c
+    }
+    func trozo(_ t: String, _ d: [UInt8]) -> [UInt8] { let x = Array(t.utf8) + d; return be(UInt32(d.count)) + x + be(crc(x)) }
+    var crudo = [UInt8](), z: [UInt8] = [0x78, 1]
+    for y in 0..<h { crudo.append(0); crudo += p[(y * w)..<((y + 1) * w)] }
+    for i in stride(from: 0, to: crudo.count, by: 65535) {
+        let n = min(65535, crudo.count - i)
+        z += [i + n == crudo.count ? 1 : 0, UInt8(n & 255), UInt8(n >> 8), UInt8(~n & 255), UInt8(~n >> 8 & 255)] + crudo[i..<(i + n)]
+    }
+    var a: UInt32 = 1, b: UInt32 = 0
+    for v in crudo { a = (a + UInt32(v)) % 65521; b = (b + a) % 65521 }
+    z += be(b << 16 | a)
+    let png: [UInt8] = [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10] + trozo("IHDR", be(UInt32(w)) + be(UInt32(h)) + [8, 3, 0, 0, 0])
+        + trozo("PLTE", Paleta.mac.flatMap { [$0.0, $0.1, $0.2] }) + trozo("IDAT", z) + trozo("IEND", [])
+    try? Data(png).write(to: URL(fileURLWithPath: ruta))
 }
-func esperar(_ s: Double) { let f = reloj.ahora + s; while reloj.ahora < f && !j.parar { autoreleasepool { j.paso() } } }
+func esperar(_ s: Double) { let f = reloj.ahora + s; while reloj.ahora < f && !j.parar { conPiscina { j.paso() } } }
 func xy(_ s: Substring) -> (Int, Int) { let q = s.split(separator: ",").map { Int($0)! }; return (q[0], q[1]) }
 
 func clic(_ p: (Int, Int)) { j.mover(p.0, p.1); j.enviar(.baja(p.0, p.1)); esperar(0.15); j.enviar(.sube(p.0, p.1)); esperar(0.5) }
@@ -110,7 +127,7 @@ if a[2] == "GANAR" {
         if a.count > 3 { guardar(a[3] + "/" + n.dropLast(4) + ".png") }
     }
 } else {
-    j.cargar(a[2])
+    if a[2] == "ABRIR" { j.arrancar() } else { j.cargar(a[2]) }
     for o in a.dropFirst(3) {
         let p = o.split(separator: ":", maxSplits: 1), v = p.count > 1 ? p[1] : ""
         switch p[0] {

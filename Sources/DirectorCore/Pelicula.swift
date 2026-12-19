@@ -41,8 +41,8 @@ final class Pelicula {
     var arrastre: (canal: Int, dx: Int, dy: Int)?
     weak var ventana: Ventana?
 
-    init?(nombre: String, datos: [UInt8], j: Reproductor) {
-        guard let a = ArchivoRIFX(datos), let sc = a.ultimo("VWSC"), let cf = a.ultimo("VWCF") else { return nil }
+    init?(nombre: String, datos: [UInt8], base: Int = 0, j: Reproductor) {
+        guard let a = ArchivoRIFX(datos, base: base), let sc = a.ultimo("VWSC"), let cf = a.ultimo("VWCF") else { return nil }
         self.nombre = nombre; self.j = j; archivo = a
         h = max(1, cf.i16(8) - cf.i16(4)); w = max(1, cf.i16(10) - cf.i16(6))
         fondo = UInt8(cf.u16(26) & 255)

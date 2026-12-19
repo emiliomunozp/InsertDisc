@@ -1,10 +1,11 @@
 import Foundation
+import Dispatch
 
 public protocol Reloj: AnyObject { var ahora: Double { get }; func dormir(_ s: Double) }
 public final class RelojReal: Reloj {
-    let t0 = ProcessInfo.processInfo.systemUptime
+    let t0 = DispatchTime.now().uptimeNanoseconds   // en Windows, systemUptime solo avanza cada 15 ms
     public init() {}
-    public var ahora: Double { ProcessInfo.processInfo.systemUptime - t0 }
+    public var ahora: Double { Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e9 }
     public func dormir(_ s: Double) { if s > 0 { Thread.sleep(forTimeInterval: s) } }
 }
 /// Reloj simulado: las pruebas corren tan rápido como permita la CPU.
@@ -33,7 +34,8 @@ public final class Reproductor {
     public weak var audio: SalidaAudio?
     public let reloj: Reloj
 
-    private let ficheros: [String: URL]
+    private let ficheros: [String: [URL]]
+    private var juego: Juego?
     private let candado = NSLock()
     private var cola: [Evento] = []
     private var vivo = (x: 0, y: 0, boton: false, mayus: false, opcion: false)
@@ -56,12 +58,21 @@ public final class Reproductor {
 
     public init(carpeta: URL, reloj: Reloj) {
         self.reloj = reloj
-        var f: [String: URL] = [:]
-        if let e = FileManager.default.enumerator(at: carpeta, includingPropertiesForKeys: nil) {
-            for case let u as URL in e where u.pathExtension.uppercased() == "DXR" { f[u.lastPathComponent.uppercased()] = u }
+        var f: [String: [URL]] = [:], vistos = 0
+        if let e = FileManager.default.enumerator(at: carpeta, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+            for case let u as URL in e {
+                vistos += 1
+                if vistos > 100_000 { break }   // el juego está suelto en una carpeta enorme
+                let x = u.pathExtension.uppercased()
+                if x == "DXR" || x == "DIR" { f[u.deletingPathExtension().lastPathComponent.uppercased(), default: []].append(u) }
+            }
         }
         ficheros = f
     }
+    /// Prepara un juego elegido por el usuario y arranca su primera película.
+    public convenience init(juego: Juego, reloj: Reloj) { self.init(carpeta: juego.carpeta, reloj: reloj); self.juego = juego }
+    @discardableResult
+    public func arrancar() -> Bool { juego.map { cargar($0.nombre) } ?? false }
 
     // MARK: API pública (segura entre hilos)
 
@@ -83,7 +94,7 @@ public final class Reproductor {
     public var etiquetas: [(cuadro: Int, nombre: String)] { escena?.etiquetas ?? [] }
     public func irA(_ etiqueta: String) { if let c = escena.cuadro(.texto(etiqueta)) { escena.salto = c } }
     public func irA(pelicula: String) { cambioPendiente = (.int(1), pelicula) }
-    public var peliculas: [String] { ficheros.keys.sorted() }
+    public var peliculas: [String] { ficheros.values.flatMap { $0 }.map { $0.lastPathComponent.uppercased() }.sorted() }
     public func global(_ n: String) -> String { lingo.globales[n.lowercased()]?.cadena ?? "" }
     public var volcado: String {
         ([escena] + ventanas.compactMap { $0.abierta ? $0.pelicula : nil }).compactMap { $0 }.map { p in
@@ -122,10 +133,15 @@ public final class Reproductor {
     public func cargar(_ nombre: String, en cuadro: String = "1") -> Bool { abrirEnEscena(.texto(cuadro), nombre) }
 
     private func leer(_ nombre: String) -> Pelicula? {
-        var n = nombre.split(whereSeparator: { "\\:/".contains($0) }).last.map { String($0).uppercased() } ?? ""
-        if !n.contains(".") { n += ".DXR" }
-        if n.hasSuffix(".DIR") { n = n.dropLast(4) + ".DXR" }
-        guard let u = ficheros[n], let d = try? Data(contentsOf: u), let p = Pelicula(nombre: n, datos: [UInt8](d), j: self) else {
+        if let g = juego, nombre == g.nombre, let p = Pelicula(nombre: g.nombre, datos: g.datos, base: g.base, j: self) { return p }
+        // Las rutas pueden venir al estilo de Windows o de Mac; la extensión es opcional.
+        let ruta = nombre.uppercased().split(whereSeparator: { "\\:/".contains($0) }).map(String.init)
+        var n = ruta.last ?? ""
+        for x in [".DXR", ".DIR"] where n.hasSuffix(x) { n = String(n.dropLast(4)) }
+        // Si el nombre se repite, gana el que comparte más carpetas con la ruta pedida.
+        func comun(_ u: URL) -> Int { zip(u.deletingLastPathComponent().pathComponents.reversed(), ruta.dropLast().reversed()).prefix { $0.uppercased() == $1 }.count }
+        guard let u = ficheros[n]?.max(by: { comun($0) < comun($1) }), let d = try? Data(contentsOf: u),
+              let p = Pelicula(nombre: u.lastPathComponent.uppercased(), datos: [UInt8](d), j: self) else {
             aviso("no puedo abrir la película «\(nombre)»"); return nil
         }
         return p
@@ -158,7 +174,7 @@ public final class Reproductor {
             reloj.dormir(max(0.001, min(t, 0.004)))
         }
     }
-    public func correr() { while !parar { autoreleasepool { paso() } } }
+    public func correr() { while !parar { conPiscina { paso() } } }
 
     private func siguiente() -> Evento? { candado.lock(); defer { candado.unlock() }; return cola.isEmpty ? nil : cola.removeFirst() }
 

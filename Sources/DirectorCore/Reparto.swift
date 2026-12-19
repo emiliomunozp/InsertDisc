@@ -169,7 +169,8 @@ struct Cuadro {
 final class Partitura {
     private(set) var cuadros: [Cuadro] = []
     init(_ c: Bytes) {
-        let tam = c.u16(14), canales = c.u16(16), total = c.u32(8)
+        // Algunas películas declaran 0 fotogramas: entonces manda la longitud de los datos.
+        let tam = c.u16(14), canales = c.u16(16), total = c.u32(8) > 0 ? c.u32(8) : 100_000
         guard tam == 24 else { return }
         var buf = [UInt8](repeating: 0, count: tam * max(canales, 2))
         var p = max(c.u32(4), 18)
