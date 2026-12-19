@@ -30,6 +30,9 @@ public final class Player {
     public var onPrint: (([UInt8], Int, Int) -> Void)?
     public var onCursor: ((Cursor) -> Void)?
     public var onBeep: (() -> Void)?
+    /// The game tried to go to a movie that is not there. Called once per movie.
+    public var onMissing: ((String) -> Void)?
+    private var missing = Set<String>()
     public var onWarning: ((String) -> Void)?
     public weak var audio: AudioOutput?
     public let clock: Clock
@@ -164,7 +167,14 @@ public final class Player {
     public func step() {
         guard stage != nil else { return }
         while let e = nextEvent() { handle(e); if pendingMovie != nil { break } }
-        if let (d, n) = pendingMovie { if !openOnStage(d, n) { pendingMovie = nil } ; return }
+        if let (d, n) = pendingMovie { 
+            if !openOnStage(d, n) {
+                pendingMovie = nil
+                if missing.insert(n).inserted { onMissing?(n) }
+                clock.sleep(0.05)   // some games keep asking for it
+            }
+            return
+        }
         updateFades()
         var done = stage.advance()
         for v in windows where v.isOpen && pendingMovie == nil { if v.movie?.advance() == true { done = true } }
@@ -246,7 +256,7 @@ public final class Player {
         sounds[c].end = -1; sounds[c].fade = nil; audio?.stop(c)
     }
     private func play(_ c: Int, _ m: CastMember) {
-        guard let s = m.sound else { warn("sonido \(m.num) unreadable"); return }
+        guard let s = m.sound else { warn("sound \(m.num) unreadable"); return }
         sounds[c].end = s.loop ? .infinity : clock.now + s.duration
         sounds[c].fade = nil
         audio?.volume(c, 1); audio?.play(c, s)

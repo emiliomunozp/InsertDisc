@@ -15,9 +15,10 @@ public struct Game {
         var dir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: u.path, isDirectory: &dir) else { throw Failure.unreadable }
         if dir.boolValue {
-            let inside = ((try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil)) ?? [])
-                .filter { $0.pathExtension.uppercased() == "EXE" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-            for e in inside { if let game = try? Game(opening: e) { self = game; return } }
+            // First the folder itself, then one level down.
+            let files = { (u: URL) in ((try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent } }
+            let top = files(u), below = top.filter { $0.hasDirectoryPath }.prefix(200).flatMap(files)
+            for e in top + below where e.pathExtension.uppercased() == "EXE" { if let game = try? Game(opening: e) { self = game; return } }
             throw Failure.noGameInFolder
         }
         guard let d = try? Data(contentsOf: u) else { throw Failure.unreadable }

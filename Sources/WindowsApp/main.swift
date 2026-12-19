@@ -18,7 +18,7 @@ func showStart(_ pressed: Bool = false) { present(StartScreen.draw(pressed: pres
 func openGame(_ path: String) {
     if path.isEmpty { showStart(); return }
     let game: Game
-    do { game = try Game(opening: URL(fileURLWithPath: path)) } catch { if session == nil { showStart() }; rp_error(explain(error)); return }
+    do { game = try Game(opening: URL(fileURLWithPath: path)) } catch { if session == nil { showStart() }; rp_error(Strings.current.cannotOpen.with(URL(fileURLWithPath: path).lastPathComponent) + "\n\n" + explain(error)); return }
     session?.halt()
     rp_clear(); rp_title(game.title)
     let s = Session(game, audio: audio), player = s.player
@@ -26,6 +26,7 @@ func openGame(_ path: String) {
     player.onPresent = present
     player.onPrint = { p, w, h in p.map { paletteBGR[Int($0)] }.withUnsafeBufferPointer { rp_print($0.baseAddress, Int32(w), Int32(h)) } }
     player.onCursor = { rp_cursor($0 == .hidden ? 1 : 0) }
+    player.onMissing = { rp_error(Strings.current.missing.with($0)) }
     player.onBeep = { rp_beep() }
     s.start { if $0 { rp_close() } }
 }
@@ -45,12 +46,10 @@ var cb = rp_callbacks(
     key: { session?.player.post(.key(String(cString: $0!))) })
 
 func c(_ s: String) -> UnsafePointer<CChar> { UnsafePointer(strdup(s)) }   // they live as long as the app
+let T = Strings.current
 var texts = rp_strings(
-    game: c(L("&Game", "&Juego")), open: c(L("&Open…\tCtrl+O", "&Abrir…\tCtrl+O")), mute: c(L("&Mute\tCtrl+M", "&Silenciar\tCtrl+M")),
-    full: c(L("&Full screen\tF11", "&Pantalla completa\tF11")), exit: c(L("E&xit", "Sa&lir")), help: c(L("&Help", "A&yuda")), how: c(L("How it works", "Cómo se usa")),
-    helptext: c(generalHelp),
-    filter: c(L("Director games (*.exe, *.dxr, *.dir)", "Juegos de Director (*.exe, *.dxr, *.dir)") + "|*.exe;*.dxr;*.dir|" + L("All files", "Todos los archivos") + "|*.*|"),
-    cannot: c(L("This game cannot be opened", "No se puede abrir el juego")))
+    game: c(T.game), open: c(T.open + "\tCtrl+O"), mute: c(T.mute + "\tCtrl+M"), full: c(T.fullScreen + "\tF11"), exit: c(T.exit), help: c(T.help), how: c(T.howTo),
+    helptext: c(T.manual), filter: c(T.directorGames + " (*.exe, *.dxr, *.dir)|*.exe;*.dxr;*.dir|" + T.allFiles + "|*.*|"))
 let initialPath = CommandLine.arguments.dropFirst().first
 let code = initialPath.map { rp_run(&cb, &texts, $0) } ?? rp_run(&cb, &texts, nil)
 session?.halt()

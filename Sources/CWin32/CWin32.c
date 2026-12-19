@@ -115,6 +115,15 @@ static void print(page *g) {
     free(g);
 }
 
+// ---- Language --------------------------------------------------------------
+
+int rp_languages(char *out, int size) {
+    wchar_t w[256]; ULONG n = 0, len = 256;
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &n, w, &len) || !n) return 0;
+    for (ULONG i = 0; i + 2 < len; i++) if (!w[i]) w[i] = L',';   // double-null-terminated list
+    return WideCharToMultiByte(CP_UTF8, 0, w, -1, out, size, NULL, NULL) > 0;
+}
+
 // ---- Text ------------------------------------------------------------------
 
 int rp_text(const char *t, int w, int h, int size, int bold, int italic, int align, uint8_t *out) {
@@ -289,7 +298,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         InvalidateRect(h, NULL, FALSE); return 0;
     }
     case M_TITLE: SetWindowTextW(h, (wchar_t *)l); free((void *)l); return 0;
-    case M_ERROR: { wchar_t *t = wide(st.cannot); MessageBoxW(h, (wchar_t *)l, t, MB_OK | MB_ICONWARNING); free(t); free((void *)l); return 0; }
+    case M_ERROR: { MessageBoxW(h, (wchar_t *)l, L"InsertDisc", MB_OK | MB_ICONWARNING); free((void *)l); return 0; }
     case M_CURSOR: hidden = (int)w; SetCursor(hidden ? NULL : LoadCursorW(NULL, IDC_ARROW)); return 0;
     case M_PRINT: print((page *)l); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;

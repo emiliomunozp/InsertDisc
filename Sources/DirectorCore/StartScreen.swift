@@ -2,11 +2,11 @@
 public enum StartScreen {
     public static let w = 640, h = 480
     private static let an = 320, al = 240
-    private static let button = (l: 100, t: 166, r: 220, b: 192)
+    private static let button = (l: 100, t: 170, r: 220, b: 196), disc = (x: 24, y: 64)
     /// The disc and the button do the same.
     public static func inButton(_ x: Int, _ y: Int) -> Bool {
         let a = x / 2, b = y / 2
-        return (a >= button.l && a < button.r && b >= button.t && b < button.b) || (a >= 120 && a < 200 && b >= 56 && b < 136)
+        return (a >= button.l && a < button.r && b >= button.t && b < button.b) || (a >= disc.x && a < disc.x + 80 && b >= disc.y && b < disc.y + 80)
     }
 
     public static func draw(pressed: Bool = false) -> [UInt8] {
@@ -20,14 +20,26 @@ public enum StartScreen {
                 box(l + i, b - i - 1, r - i, b - i, dark); box(r - i - 1, t + i, r - i, b - i, dark)
             }
         }
-        func text(_ s: String, _ y0: Int, _ v: UInt8, bold: Bool = true) {
-            guard let m = rasterizeText(s, an, 18, size: 12, bold: bold, italic: false, alignment: 1) else { return }
-            for y in 0..<18 { for x in 0..<an where m[y * an + x] > 127 { p[(y0 + y) * an + x] = v } }
+        /// Writes inside a box; the lines are centered vertically on their real ink.
+        func text(_ s: String, _ l: Int, _ t: Int, _ r: Int, _ b: Int, _ v: UInt8, bold: Bool = true, center: Bool = true) {
+            let w = r - l, h = b - t
+            guard let m = rasterizeText(s, w, h, size: 12, bold: bold, italic: false, alignment: center ? 1 : 0) else { return }
+            let inked = (0..<h).filter { y in (0..<w).contains { m[y * w + $0] > 127 } }
+            let dy = inked.isEmpty ? 0 : (h - inked.first! - inked.last! - 1) / 2
+            for y in 0..<h { for x in 0..<w where m[y * w + x] > 127 && y + dy >= 0 && y + dy < h { p[(t + y + dy) * an + l + x] = v } }
         }
+        let t = Strings.current, navy = cube(0, 0, 2)
         // Window.
-        box(49, 19, 271, 211, black); box(50, 20, 270, 210, gray); bevel(50, 20, 270, 210, white, shadow, 2)
-        box(54, 24, 266, 40, cube(0, 0, 2)); text("InsertDisc", 25, white)
-        box(56, 26, 68, 38, gray); bevel(56, 26, 68, 38, white, shadow, 1); box(59, 31, 65, 33, black)
+        box(9, 9, 311, 231, black); box(10, 10, 310, 230, gray); bevel(10, 10, 310, 230, white, shadow, 2)
+        box(14, 14, 306, 30, navy); text("InsertDisc", 14, 14, 306, 30, white)
+        box(16, 16, 28, 28, gray); bevel(16, 16, 28, 28, white, shadow, 1); box(19, 21, 25, 23, black)
+        text(t.heading, 14, 36, 306, 54, black)
+        // Steps.
+        for (i, s) in [t.insert, t.click, t.choose].enumerated() {
+            let y = 60 + 34 * i
+            box(114, y + 6, 130, y + 22, navy); text(String(i + 1), 114, y + 6, 130, y + 22, white)
+            text(s, 137, y - 2, 304, y + 30, black, bold: false, center: false)
+        }
         // 40×40 disc scaled ×2, the same one as in the icon.
         for y in 0..<40 { for x in 0..<40 {
             let a = Double(x) - 19.5, b = Double(y) - 19.5, d = (a * a + b * b).squareRoot() * 0.8
@@ -43,13 +55,14 @@ public enum StartScreen {
                 }
             }
             if d < 5.5 { v = shadow }; if d < 4.5 { v = white }; if d < 2.5 { v = black }
-            box(120 + x * 2, 56 + y * 2, 122 + x * 2, 58 + y * 2, v)
+            box(disc.x + x * 2, disc.y + y * 2, disc.x + 2 + x * 2, disc.y + 2 + y * 2, v)
         } }
-        text(L("Insert an old game", "Inserta un juego antiguo"), 143, black, bold: false)
         // Button.
         box(button.l - 1, button.t - 1, button.r + 1, button.b + 1, black); box(button.l, button.t, button.r, button.b, 246)
         bevel(button.l, button.t, button.r, button.b, pressed ? shadow : white, pressed ? white : shadow, 2)
-        text(L("Open...", "Abrir..."), button.t + 5 + (pressed ? 1 : 0), black)
+        let push = pressed ? 1 : 0
+        text(t.openButton, button.l, button.t + push, button.r, button.b + push, black)
+        text(t.drag, 14, 203, 306, 223, cube(1, 1, 1), bold: false)
         // Scale ×2.
         var g = [UInt8](repeating: 0, count: w * h)
         for y in 0..<h { for x in 0..<w { g[y * w + x] = p[y / 2 * an + x / 2] } }

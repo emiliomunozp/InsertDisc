@@ -1,6 +1,8 @@
 import AppKit
 import DirectorCore
 
+let T = Strings.current
+
 let paletteRGBA: [UInt32] = Palette.mac.map { UInt32($0.0) | UInt32($0.1) << 8 | UInt32($0.2) << 16 | 0xff00_0000 }
 
 func makeImage(_ p: [UInt8], _ w: Int, _ h: Int) -> CGImage? {
@@ -107,14 +109,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     @objc func choose(_ s: Any?) {
         let p = NSOpenPanel()
-        p.canChooseDirectories = true; p.canChooseFiles = true; p.prompt = L("Open", "Abrir")
-        p.message = L("Choose the game's .EXE file, or the folder or CD that contains it.", "Elige el archivo .EXE del juego, o la carpeta o el CD que lo contiene.")
+        p.canChooseDirectories = true; p.canChooseFiles = true; p.prompt = T.openVerb
+        p.message = T.openMessage
         p.beginSheetModal(for: window) { [self] r in if r == .OK, let u = p.url { DispatchQueue.main.async { self.openGame(u) } } }
     }
     private func openGame(_ u: URL) {
         let game: Game
         do { game = try Game(opening: u) } catch {
-            let a = NSAlert(); a.messageText = L("“\(u.lastPathComponent)” cannot be opened", "No se puede abrir «\(u.lastPathComponent)”"); a.informativeText = explain(error)
+            let a = NSAlert(); a.messageText = T.cannotOpen.with(u.lastPathComponent); a.informativeText = explain(error)
             a.beginSheetModal(for: window); return
         }
         session?.halt()
@@ -130,6 +132,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         player.onCursor = { [weak self] c in DispatchQueue.main.async { guard let self else { return }; self.stageView.cursor = c == .hidden ? self.hidden : .arrow } }
         player.onBeep = { DispatchQueue.main.async { NSSound.beep() } }
         player.onPrint = { [weak self] p, w, h in if let i = makeImage(p, w, h) { DispatchQueue.main.async { self?.printPage(i, w, h) } } }
+        player.onMissing = { [weak self, weak player] n in DispatchQueue.main.async {
+            guard let self, player === self.session?.player else { return }
+            let a = NSAlert(); a.messageText = T.cannotOpen.with(game.title); a.informativeText = T.missing.with(n)
+            a.beginSheetModal(for: self.window)
+        } }
         player.onWarning = { NSLog("%@", $0) }
         s.start { byItself in if byItself { DispatchQueue.main.async { NSApp.terminate(nil) } } }
     }
@@ -150,7 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func showHelp(_ s: Any?) {
         let a = NSAlert(); a.messageText = appName
         let info = Bundle.main.infoDictionary ?? [:]
-        a.informativeText = (inSpanish ? info["GameHelpES"] : nil) as? String ?? info["GameHelp"] as? String ?? generalHelp
+        a.informativeText = (Strings.language == "es" ? info["GameHelpES"] : nil) as? String ?? info["GameHelp"] as? String ?? T.manual
         a.beginSheetModal(for: window)
     }
     @objc func silence(_ s: NSMenuItem) { audio.muted.toggle(); s.state = audio.muted ? .on : .off }
@@ -159,20 +166,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let bar = NSMenu(), t = appName
         func menu(_ n: String, _ f: (NSMenu) -> Void) { let i = NSMenuItem(), m = NSMenu(title: n); f(m); i.submenu = m; bar.addItem(i) }
         menu(t) { m in
-            m.addItem(withTitle: L("About \(t)", "Acerca de \(t)"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+            m.addItem(withTitle: T.about.with(t), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
             m.addItem(.separator())
-            m.addItem(withTitle: L("Hide \(t)", "Ocultar \(t)"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-            m.addItem(withTitle: L("Quit \(t)", "Salir de \(t)"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            m.addItem(withTitle: T.hide.with(t), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+            m.addItem(withTitle: T.quit.with(t), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
-        menu(L("Game", "Juego")) { m in
-            if !hasBundledGame { m.addItem(withTitle: L("Open…", "Abrir…"), action: #selector(choose(_:)), keyEquivalent: "o").target = self }
-            m.addItem(withTitle: L("Mute", "Silenciar"), action: #selector(silence(_:)), keyEquivalent: "m").target = self
+        menu(T.game) { m in
+            if !hasBundledGame { m.addItem(withTitle: T.open, action: #selector(choose(_:)), keyEquivalent: "o").target = self }
+            m.addItem(withTitle: T.mute, action: #selector(silence(_:)), keyEquivalent: "m").target = self
         }
-        menu(L("View", "Visualización")) { m in
-            let i = m.addItem(withTitle: L("Full Screen", "Pantalla completa"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        menu(T.view) { m in
+            let i = m.addItem(withTitle: T.fullScreen, action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
             i.keyEquivalentModifierMask = [.command, .control]
         }
-        menu(L("Help", "Ayuda")) { m in m.addItem(withTitle: L("How it works", "Cómo se usa"), action: #selector(showHelp(_:)), keyEquivalent: "?").target = self }
+        menu(T.help) { m in m.addItem(withTitle: T.howTo, action: #selector(showHelp(_:)), keyEquivalent: "?").target = self }
         return bar
     }
 }

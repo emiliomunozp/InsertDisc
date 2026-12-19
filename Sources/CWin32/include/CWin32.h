@@ -11,7 +11,7 @@ typedef struct {
     void (*mods)(int shift, int alt);
     void (*key)(const char *text);
 } rp_callbacks;
-typedef struct { const char *game, *open, *mute, *full, *exit, *help, *how, *helptext, *filter, *cannot; } rp_strings;
+typedef struct { const char *game, *open, *mute, *full, *exit, *help, *how, *helptext, *filter; } rp_strings;
 
 int  rp_run(const rp_callbacks *cb, const rp_strings *s, const char *initial);
 // These can be called from any thread.
@@ -29,6 +29,7 @@ void rp_play(int ch, const float *samples, int n, double hz, int loop);
 void rp_stop(int ch);
 void rp_volume(int ch, float v);
 
+int  rp_languages(char *out, int size);              // the user's languages: "es-ES,en-US"
 int  rp_text(const char *t, int w, int h, int size, int bold, int italic, int align, uint8_t *out);
 #ifdef __cplusplus
 }

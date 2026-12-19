@@ -25,6 +25,7 @@ jobs:
           & $p demo\DEMO.DIR OPEN t:0.5 f:shots\engine1.png c:320,190 t:0.5 f:shots\engine2.png | Tee-Object -Variable o
           if (-not ($o -match 'DEMO.DIR c2')) { throw 'the click did not reach frame 2' }
           & $p START shots\home.png
+          foreach ($l in "es", "fr", "de", "it", "pt", "ca") { $env:INSERTDISC_LANG = $l; & $p START "shots\home-$l.png" }
       - name: Package
         run: |
           $d = "InsertDisc"; mkdir $d | Out-Null
@@ -60,6 +61,7 @@ jobs:
           Shot window-game1
           Click $p.MainWindowHandle 320 190; Shot window-game2
           if ($p.HasExited) { throw "closed while playing: $($p.ExitCode)" }
+          $env:INSERTDISC_LANG = "es"; $q = Start-Process InsertDisc\InsertDisc.exe -PassThru; Start-Sleep 5; Shot window-es; $q.Kill()
           [void]$p.CloseMainWindow(); if (-not $p.WaitForExit(8000)) { throw 'did not close' }
           "exit code $($p.ExitCode)"
       - if: always()

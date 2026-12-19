@@ -17,9 +17,12 @@ Es un proyecto sin ánimo de lucro que nace del cariño a esos juegos.
 ## Cómo se usa
 
 1. Abre InsertDisc.
-2. Pulsa **Abrir…** y elige el `.EXE` original del juego, en su carpeta o en su CD. También puedes arrastrarlo a la ventana.
+2. Mete el CD del juego o busca su carpeta. Si has copiado el juego, copia la carpeta entera, no solo el `.EXE`.
+3. Pulsa **Abrir…** y elige el `.EXE` original del juego, o arrástralo a la ventana. No elijas `SETUP` ni `INSTALL`.
 
 Nada más. Si el juego no tiene `.EXE`, elige su primera película `.DIR` o `.DXR`. Para probar la app sin ningún juego, abre `DEMO.DIR`.
+
+InsertDisc usa el idioma de tu ordenador: español, inglés, francés, alemán, italiano, portugués o catalán. En cualquier otro idioma sale en inglés. Las traducciones se han hecho con IA, así que se agradecen correcciones. Los juegos siguen en su propio idioma.
 
 Las apps no llevan un certificado de pago, así que la primera vez verás un aviso:
 

@@ -6,7 +6,7 @@
 
 [Español](README.es.md) · [Download](https://github.com/emiliomunozp/InsertDisc/releases)
 
-<img src="screenshot.png" width="480" alt="InsertDisc's start window, drawn like an old Windows 3.1 program, with a pixelated CD and an Open button">
+<img src="screenshot.png" width="480" alt="InsertDisc's start window, drawn like an old Windows 3.1 program, with a pixelated CD, three numbered steps and an Open button">
 
 ## What it is for
 
@@ -19,9 +19,12 @@ This is a non-profit project, made out of fondness for those games.
 ## How to use it
 
 1. Open InsertDisc.
-2. Click **Open…** and choose the game's original `.EXE`, in its folder or on its CD. You can also drag it onto the window.
+2. Insert the game's CD or find its folder. If you copied the game, copy the whole folder, not just the `.EXE`.
+3. Click **Open…** and choose the game's original `.EXE`, or drag it onto the window. Don't choose `SETUP` or `INSTALL`.
 
 That's it. If the game has no `.EXE`, choose its first `.DIR` or `.DXR` movie. To try the app without a game, open `DEMO.DIR`.
+
+InsertDisc uses your computer's language: English, Spanish, French, German, Italian, Portuguese or Catalan. Any other language gets English. The translations were made with AI, so corrections are welcome. The games stay in their own language.
 
 The apps are not signed with a paid certificate, so the first time you will see a warning:
 

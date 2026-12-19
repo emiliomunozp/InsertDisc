@@ -18,11 +18,12 @@ if a[1] == "START" { screen = (StartScreen.draw(), StartScreen.w, StartScreen.h)
 let clock = VirtualClock(), nullAudio = NullAudio(), target = URL(fileURLWithPath: a[1])
 func makePlayer() -> Player {
     guard a[2] == "OPEN" else { return Player(folder: target, clock: clock) }
-    do { return Player(game: try Game(opening: target), clock: clock) } catch { print("cannot open: \(error)"); exit(1) }
+    do { return Player(game: try Game(opening: target), clock: clock) } catch { print("cannot open: \(explain(error))"); exit(1) }
 }
 let player = makePlayer()
 player.audio = nullAudio
 player.onWarning = { print("  ! \($0)") }
+player.onMissing = { print("  missing: \(Strings.current.missing.with($0))") }
 player.onPresent = { screen = ($0, $1, $2) }
 player.onPrint = { _, w, h in print("  print \(w)x\(h)") }
 
