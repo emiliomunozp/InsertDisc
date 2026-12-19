@@ -59,10 +59,10 @@ swift build -c release
 
 - `Sources/DirectorCore`: the engine (file format, score, drawing, Lingo virtual machine), shared by both systems.
 - `Sources/MacApp`, `Sources/WindowsApp`, `Sources/CWin32`: each system's window, sound and printing.
-- `Sources/Pruebas`: runs a game without a window, on a simulated clock.
+- `Sources/TestRunner`: runs a game without a window, on a simulated clock.
 - `tools`: Python utilities to study the files and to build the demo.
 
-The code was written with the help of Claude, by Anthropic. Comments are in Spanish.
+The code was written with the help of Claude, by Anthropic.
 
 ## Rights
 

@@ -1,50 +1,50 @@
 import AVFoundation
 import DirectorCore
 
-/// Mezclador: un nodo por canal de Director, todo remuestreado a 44,1 kHz mono.
-final class Audio: SalidaAudio {
-    private let motor = AVAudioEngine()
-    private let formato = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
-    private var nodos: [AVAudioPlayerNode] = []
-    private let cola = DispatchQueue(label: "audio")
-    private var buferes: [ObjectIdentifier: (Sonido, AVAudioPCMBuffer)] = [:]
-    private var observador: NSObjectProtocol?
+/// Mixer: one node per Director channel, everything resampled to 44.1 kHz mono.
+final class Audio: AudioOutput {
+    private let engine = AVAudioEngine()
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+    private var nodes: [AVAudioPlayerNode] = []
+    private let queue = DispatchQueue(label: "audio")
+    private var buffers: [ObjectIdentifier: (Sound, AVAudioPCMBuffer)] = [:]
+    private var observer: NSObjectProtocol?
 
     init() {
-        for _ in 0..<9 { let n = AVAudioPlayerNode(); motor.attach(n); motor.connect(n, to: motor.mainMixerNode, format: formato); nodos.append(n) }
-        try? motor.start()
-        // Al cambiar de auriculares o altavoces el motor se detiene: se vuelve a arrancar.
-        observador = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: motor, queue: nil) { [weak self] _ in
-            self?.cola.async { try? self?.motor.start() }
+        for _ in 0..<9 { let n = AVAudioPlayerNode(); engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: format); nodes.append(n) }
+        try? engine.start()
+        // The engine stops when headphones or speakers change: start it again.
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            self?.queue.async { try? self?.engine.start() }
         }
     }
-    var silencio = false { didSet { motor.mainMixerNode.outputVolume = silencio ? 0 : 1 } }
+    var muted = false { didSet { engine.mainMixerNode.outputVolume = muted ? 0 : 1 } }
 
-    private func bufer(_ s: Sonido) -> AVAudioPCMBuffer? {
-        if let b = buferes[ObjectIdentifier(s)] { return b.1 }
-        let n = Int(Double(s.muestras.count) * 44100 / s.hz)
-        guard n > 0, let b = AVAudioPCMBuffer(pcmFormat: formato, frameCapacity: AVAudioFrameCount(n)) else { return nil }
+    private func buffer(_ s: Sound) -> AVAudioPCMBuffer? {
+        if let b = buffers[ObjectIdentifier(s)] { return b.1 }
+        let n = Int(Double(s.samples.count) * 44100 / s.hz)
+        guard n > 0, let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)) else { return nil }
         b.frameLength = AVAudioFrameCount(n)
-        let o = b.floatChannelData![0], paso = s.hz / 44100
+        let o = b.floatChannelData![0], step = s.hz / 44100
         for i in 0..<n {
-            let p = Double(i) * paso, k = Int(p), f = Float(p - Double(k))
-            let x = s.muestras[min(k, s.muestras.count - 1)], y = s.muestras[min(k + 1, s.muestras.count - 1)]
+            let p = Double(i) * step, k = Int(p), f = Float(p - Double(k))
+            let x = s.samples[min(k, s.samples.count - 1)], y = s.samples[min(k + 1, s.samples.count - 1)]
             o[i] = x + (y - x) * f
         }
-        if buferes.count > 60 { buferes.removeAll() }
-        buferes[ObjectIdentifier(s)] = (s, b)
+        if buffers.count > 60 { buffers.removeAll() }
+        buffers[ObjectIdentifier(s)] = (s, b)
         return b
     }
-    func tocar(_ c: Int, _ s: Sonido) {
-        cola.async { [self] in
-            guard nodos.indices.contains(c), let b = bufer(s) else { return }
-            if !motor.isRunning { try? motor.start() }
-            guard motor.isRunning else { return }
-            nodos[c].stop(); nodos[c].volume = 1
-            nodos[c].scheduleBuffer(b, at: nil, options: s.bucle ? .loops : [])
-            nodos[c].play()
+    func play(_ c: Int, _ s: Sound) {
+        queue.async { [self] in
+            guard nodes.indices.contains(c), let b = buffer(s) else { return }
+            if !engine.isRunning { try? engine.start() }
+            guard engine.isRunning else { return }
+            nodes[c].stop(); nodes[c].volume = 1
+            nodes[c].scheduleBuffer(b, at: nil, options: s.loop ? .loops : [])
+            nodes[c].play()
         }
     }
-    func parar(_ c: Int) { cola.async { [self] in if nodos.indices.contains(c) { nodos[c].stop() } } }
-    func volumen(_ c: Int, _ v: Float) { cola.async { [self] in if nodos.indices.contains(c) { nodos[c].volume = v } } }
+    func stop(_ c: Int) { queue.async { [self] in if nodes.indices.contains(c) { nodes[c].stop() } } }
+    func volume(_ c: Int, _ v: Float) { queue.async { [self] in if nodes.indices.contains(c) { nodes[c].volume = v } } }
 }

@@ -1,4 +1,4 @@
-"""Lector de contenedores RIFX de Macromedia Director 4/5."""
+"""RIFX container reader for Macromedia Director 4/5."""
 import struct
 class Movie:
     def __init__(s, data, base=0):
@@ -8,7 +8,7 @@ class Movie:
         s.tagrev = s.e=='<'
         assert s.tag(base+12)=='imap', s.tag(base+12)
         mm=s.u32(base+24)
-        # los desplazamientos son absolutos en el fichero
+        # offsets are absolute within the file
         s.mm=mm
         hl,el,mx,used=struct.unpack_from(s.e+'HHII',data,mm+8)
         s.res=[]

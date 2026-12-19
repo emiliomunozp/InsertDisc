@@ -1,32 +1,32 @@
 import AppKit
 import DirectorCore
 
-let paletaRGBA: [UInt32] = Paleta.mac.map { UInt32($0.0) | UInt32($0.1) << 8 | UInt32($0.2) << 16 | 0xff00_0000 }
+let paletteRGBA: [UInt32] = Palette.mac.map { UInt32($0.0) | UInt32($0.1) << 8 | UInt32($0.2) << 16 | 0xff00_0000 }
 
-func imagen(_ p: [UInt8], _ w: Int, _ h: Int) -> CGImage? {
+func makeImage(_ p: [UInt8], _ w: Int, _ h: Int) -> CGImage? {
     var px = [UInt32](repeating: 0, count: w * h)
-    for i in 0..<min(px.count, p.count) { px[i] = paletaRGBA[Int(p[i])] }
+    for i in 0..<min(px.count, p.count) { px[i] = paletteRGBA[Int(p[i])] }
     let d = px.withUnsafeBytes { Data($0) }
     guard let prov = CGDataProvider(data: d as CFData) else { return nil }
     return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: prov, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
 }
 
-final class Pantalla: NSView {
-    weak var j: Reproductor?
-    var alSoltar: ((URL) -> Void)?
-    var alPulsar: ((Int, Int, Bool) -> Void)?   // solo en la pantalla de inicio
-    private let lienzo = CALayer()
+final class StageView: NSView {
+    weak var player: Player?
+    var onDrop: ((URL) -> Void)?
+    var onPress: ((Int, Int, Bool) -> Void)?   // only on the start screen
+    private let canvas = CALayer()
     var cursor = NSCursor.arrow { didSet { window?.invalidateCursorRects(for: self) } }
-    private var ancho = 640.0, alto = 480.0
+    private var width = 640.0, height = 480.0
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
         wantsLayer = true
         layer!.backgroundColor = .black
-        lienzo.magnificationFilter = .nearest; lienzo.minificationFilter = .linear
-        lienzo.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
-        layer!.addSublayer(lienzo)
+        canvas.magnificationFilter = .nearest; canvas.minificationFilter = .linear
+        canvas.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        layer!.addSublayer(canvas)
         registerForDraggedTypes([.fileURL])
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -34,129 +34,130 @@ final class Pantalla: NSView {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
 
-    private var zona: CGRect {
-        let e = min(bounds.width / ancho, bounds.height / alto)
-        return CGRect(x: ((bounds.width - ancho * e) / 2).rounded(), y: ((bounds.height - alto * e) / 2).rounded(), width: ancho * e, height: alto * e)
+    private var area: CGRect {
+        let e = min(bounds.width / width, bounds.height / height)
+        return CGRect(x: ((bounds.width - width * e) / 2).rounded(), y: ((bounds.height - height * e) / 2).rounded(), width: width * e, height: height * e)
     }
-    override func layout() { super.layout(); CATransaction.begin(); CATransaction.setDisableActions(true); lienzo.frame = zona; CATransaction.commit() }
-    func mostrar(_ i: CGImage?) {
-        lienzo.contents = i
-        if let i, Double(i.width) != ancho || Double(i.height) != alto {
-            ancho = Double(i.width); alto = Double(i.height); needsLayout = true
-            window?.contentAspectRatio = NSSize(width: ancho, height: alto)
+    override func layout() { super.layout(); CATransaction.begin(); CATransaction.setDisableActions(true); canvas.frame = area; CATransaction.commit() }
+    func show(_ i: CGImage?) {
+        canvas.contents = i
+        if let i, Double(i.width) != width || Double(i.height) != height {
+            width = Double(i.width); height = Double(i.height); needsLayout = true
+            window?.contentAspectRatio = NSSize(width: width, height: height)
         }
     }
     override func draggingEntered(_ s: NSDraggingInfo) -> NSDragOperation { .copy }
     override func performDragOperation(_ s: NSDraggingInfo) -> Bool {
         guard let u = NSURL(from: s.draggingPasteboard) as URL? else { return false }
-        DispatchQueue.main.async { self.alSoltar?(u) }
+        DispatchQueue.main.async { self.onDrop?(u) }
         return true
     }
     override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
 
-    private func punto(_ e: NSEvent) -> (Int, Int) {
-        let p = convert(e.locationInWindow, from: nil), z = zona
-        return (max(0, min(Int(ancho) - 1, Int((p.x - z.minX) * ancho / max(z.width, 1)))), max(0, min(Int(alto) - 1, Int((p.y - z.minY) * alto / max(z.height, 1)))))
+    private func point(_ e: NSEvent) -> (Int, Int) {
+        let p = convert(e.locationInWindow, from: nil), z = area
+        return (max(0, min(Int(width) - 1, Int((p.x - z.minX) * width / max(z.width, 1)))), max(0, min(Int(height) - 1, Int((p.y - z.minY) * height / max(z.height, 1)))))
     }
     override func updateTrackingAreas() {
         trackingAreas.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
         super.updateTrackingAreas()
     }
-    private func mods(_ e: NSEvent) { j?.modificadores(mayus: e.modifierFlags.contains(.shift), opcion: e.modifierFlags.contains(.option)) }
-    override func mouseMoved(with e: NSEvent) { let p = punto(e); j?.mover(p.0, p.1) }
+    private func mods(_ e: NSEvent) { player?.modifiers(shift: e.modifierFlags.contains(.shift), option: e.modifierFlags.contains(.option)) }
+    override func mouseMoved(with e: NSEvent) { let p = point(e); player?.move(p.0, p.1) }
     override func mouseDragged(with e: NSEvent) { mouseMoved(with: e) }
-    override func mouseDown(with e: NSEvent) { mods(e); let p = punto(e); if let j { j.enviar(.baja(p.0, p.1)) } else { alPulsar?(p.0, p.1, true) } }
-    override func mouseUp(with e: NSEvent) { mods(e); let p = punto(e); if let j { j.enviar(.sube(p.0, p.1)) } else { alPulsar?(p.0, p.1, false) } }
+    override func mouseDown(with e: NSEvent) { mods(e); let p = point(e); if let player { player.post(.down(p.0, p.1)) } else { onPress?(p.0, p.1, true) } }
+    override func mouseUp(with e: NSEvent) { mods(e); let p = point(e); if let player { player.post(.up(p.0, p.1)) } else { onPress?(p.0, p.1, false) } }
     override func flagsChanged(with e: NSEvent) { mods(e) }
-    override func keyDown(with e: NSEvent) { mods(e); if let c = e.characters, !c.isEmpty { j?.enviar(.tecla(c)) } }
+    override func keyDown(with e: NSEvent) { mods(e); if let c = e.characters, !c.isEmpty { player?.post(.key(c)) } }
 }
 
-final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let audio = Audio()
-    private var sesion: Sesion?, pendienteAbrir: URL?
-    private var ventana: NSWindow!
-    private let pantalla = Pantalla()
-    private let oculto = NSCursor(image: NSImage(size: NSSize(width: 16, height: 16)), hotSpot: .zero)
-    private let candado = NSLock()
-    private var ultima: ([UInt8], Int, Int)?
-    private var pendiente = false
-    /// Copia personal: la app lleva el juego dentro, con su título y su ayuda.
-    private let incluido = Bundle.main.resourceURL!.appendingPathComponent("Game")
-    private let nombreApp = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "InsertDisc"
-    private var llevaJuego: Bool { FileManager.default.fileExists(atPath: incluido.path) }
+    private var session: Session?, pendingURL: URL?
+    private var window: NSWindow!
+    private let stageView = StageView()
+    private let hidden = NSCursor(image: NSImage(size: NSSize(width: 16, height: 16)), hotSpot: .zero)
+    private let lock = NSLock()
+    private var latest: ([UInt8], Int, Int)?
+    private var pending = false
+    /// Private copy: the app has the game inside, with its title and help.
+    private let bundledGame = Bundle.main.resourceURL!.appendingPathComponent("Game")
+    private let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "InsertDisc"
+    private var hasBundledGame: Bool { FileManager.default.fileExists(atPath: bundledGame.path) }
 
-    func application(_ a: NSApplication, open urls: [URL]) { if ventana == nil { pendienteAbrir = urls.first } else if let u = urls.first { abrir(u) } }
+    func application(_ a: NSApplication, open urls: [URL]) { if window == nil { pendingURL = urls.first } else if let u = urls.first { openGame(u) } }
     func applicationDidFinishLaunching(_ n: Notification) {
         let disp = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 900)
         let e = max(1, min(2, min((disp.width - 40) / 640, (disp.height - 60) / 480)))
-        ventana = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640 * e, height: 480 * e), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        ventana.title = nombreApp; ventana.contentAspectRatio = NSSize(width: 4, height: 3); ventana.contentMinSize = NSSize(width: 480, height: 360)
-        ventana.collectionBehavior = .fullScreenPrimary; ventana.backgroundColor = .black
-        ventana.contentView = pantalla; ventana.delegate = self; ventana.isReleasedWhenClosed = false
-        ventana.center(); ventana.makeKeyAndOrderFront(nil); ventana.makeFirstResponder(pantalla)
-        pantalla.alSoltar = { [weak self] in self?.abrir($0) }
-        pantalla.alPulsar = { [weak self] x, y, baja in
-            let dentro = Portada.enBoton(x, y)
-            self?.pantalla.mostrar(imagen(Portada.dibujar(pulsado: baja && dentro), Portada.w, Portada.h))
-            if !baja && dentro { self?.elegir(nil) }
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640 * e, height: 480 * e), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = appName; window.contentAspectRatio = NSSize(width: 4, height: 3); window.contentMinSize = NSSize(width: 480, height: 360)
+        window.collectionBehavior = .fullScreenPrimary; window.backgroundColor = .black
+        window.contentView = stageView; window.delegate = self; window.isReleasedWhenClosed = false
+        window.center(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(stageView)
+        stageView.onDrop = { [weak self] in self?.openGame($0) }
+        stageView.onPress = { [weak self] x, y, down in
+            let inside = StartScreen.inButton(x, y)
+            self?.stageView.show(makeImage(StartScreen.draw(pressed: down && inside), StartScreen.w, StartScreen.h))
+            if !down && inside { self?.choose(nil) }
         }
-        if !llevaJuego { pantalla.mostrar(imagen(Portada.dibujar(), Portada.w, Portada.h)) }
+        if !hasBundledGame { stageView.show(makeImage(StartScreen.draw(), StartScreen.w, StartScreen.h)) }
         NSApp.activate(ignoringOtherApps: true)
-        if llevaJuego { abrir(incluido) } else if let u = pendienteAbrir { abrir(u) }
+        if hasBundledGame { openGame(bundledGame) } else if let u = pendingURL { openGame(u) }
     }
-    @objc func elegir(_ s: Any?) {
+    @objc func choose(_ s: Any?) {
         let p = NSOpenPanel()
         p.canChooseDirectories = true; p.canChooseFiles = true; p.prompt = L("Open", "Abrir")
         p.message = L("Choose the game's .EXE file, or the folder or CD that contains it.", "Elige el archivo .EXE del juego, o la carpeta o el CD que lo contiene.")
-        p.beginSheetModal(for: ventana) { [self] r in if r == .OK, let u = p.url { DispatchQueue.main.async { self.abrir(u) } } }
+        p.beginSheetModal(for: window) { [self] r in if r == .OK, let u = p.url { DispatchQueue.main.async { self.openGame(u) } } }
     }
-    private func abrir(_ u: URL) {
-        let juego: Juego
-        do { juego = try Juego(abrir: u) } catch {
-            let a = NSAlert(); a.messageText = L("“\(u.lastPathComponent)” cannot be opened", "No se puede abrir «\(u.lastPathComponent)»"); a.informativeText = explicar(error)
-            a.beginSheetModal(for: ventana); return
+    private func openGame(_ u: URL) {
+        let game: Game
+        do { game = try Game(opening: u) } catch {
+            let a = NSAlert(); a.messageText = L("“\(u.lastPathComponent)” cannot be opened", "No se puede abrir «\(u.lastPathComponent)”"); a.informativeText = explain(error)
+            a.beginSheetModal(for: window); return
         }
-        sesion?.detener()
-        let s = Sesion(juego, audio: audio), j = s.j
-        sesion = s; pantalla.j = j
-        candado.lock(); ultima = nil; candado.unlock(); pantalla.mostrar(nil); pantalla.cursor = .arrow
-        ventana.title = llevaJuego ? nombreApp : juego.titulo
-        j.alPresentar = { [weak self, weak j] p, w, h in
+        session?.halt()
+        let s = Session(game, audio: audio), player = s.player
+        session = s; stageView.player = player
+        lock.lock(); latest = nil; lock.unlock(); stageView.show(nil); stageView.cursor = .arrow
+        window.title = hasBundledGame ? appName : game.title
+        player.onPresent = { [weak self, weak player] p, w, h in
             guard let self else { return }
-            candado.lock(); ultima = (p, w, h); let ya = pendiente; pendiente = true; candado.unlock()
-            if !ya { DispatchQueue.main.async { self.refrescar(j) } }
+            lock.lock(); latest = (p, w, h); let ya = pending; pending = true; lock.unlock()
+            if !ya { DispatchQueue.main.async { self.refresh(player) } }
         }
-        j.alCursor = { [weak self] c in DispatchQueue.main.async { guard let self else { return }; self.pantalla.cursor = c == .oculto ? self.oculto : .arrow } }
-        j.alPitar = { DispatchQueue.main.async { NSSound.beep() } }
-        j.alImprimir = { [weak self] p, w, h in if let i = imagen(p, w, h) { DispatchQueue.main.async { self?.imprimir(i, w, h) } } }
-        j.alAvisar = { NSLog("%@", $0) }
-        s.empezar { solo in if solo { DispatchQueue.main.async { NSApp.terminate(nil) } } }
+        player.onCursor = { [weak self] c in DispatchQueue.main.async { guard let self else { return }; self.stageView.cursor = c == .hidden ? self.hidden : .arrow } }
+        player.onBeep = { DispatchQueue.main.async { NSSound.beep() } }
+        player.onPrint = { [weak self] p, w, h in if let i = makeImage(p, w, h) { DispatchQueue.main.async { self?.printPage(i, w, h) } } }
+        player.onWarning = { NSLog("%@", $0) }
+        s.start { byItself in if byItself { DispatchQueue.main.async { NSApp.terminate(nil) } } }
     }
-    private func refrescar(_ j: Reproductor?) {
-        candado.lock(); let u = ultima; pendiente = false; candado.unlock()
-        if j === sesion?.j, let (p, w, h) = u, let i = imagen(p, w, h) { pantalla.mostrar(i) }
+    private func refresh(_ player: Player?) {
+        lock.lock(); let u = latest; pending = false; lock.unlock()
+        if player === session?.player, let (p, w, h) = u, let i = makeImage(p, w, h) { stageView.show(i) }
     }
-    private func imprimir(_ i: CGImage, _ w: Int, _ h: Int) {
+    private func printPage(_ i: CGImage, _ w: Int, _ h: Int) {
         let info = NSPrintInfo.shared.copy() as! NSPrintInfo
         info.orientation = .landscape; info.horizontalPagination = .fit; info.verticalPagination = .fit
         let v = NSImageView(frame: NSRect(x: 0, y: 0, width: w, height: h))
         v.image = NSImage(cgImage: i, size: NSSize(width: w, height: h))
-        NSPrintOperation(view: v, printInfo: info).runModal(for: ventana, delegate: nil, didRun: nil, contextInfo: nil)
+        NSPrintOperation(view: v, printInfo: info).runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { sesion?.detener() }
+    func applicationWillTerminate(_ n: Notification) { session?.halt() }
 
-    @objc func ayuda(_ s: Any?) {
-        let a = NSAlert(); a.messageText = nombreApp
-        a.informativeText = Bundle.main.object(forInfoDictionaryKey: "GameHelp") as? String ?? ayudaGeneral
-        a.beginSheetModal(for: ventana)
+    @objc func showHelp(_ s: Any?) {
+        let a = NSAlert(); a.messageText = appName
+        let info = Bundle.main.infoDictionary ?? [:]
+        a.informativeText = (inSpanish ? info["GameHelpES"] : nil) as? String ?? info["GameHelp"] as? String ?? generalHelp
+        a.beginSheetModal(for: window)
     }
-    @objc func silenciar(_ s: NSMenuItem) { audio.silencio.toggle(); s.state = audio.silencio ? .on : .off }
+    @objc func silence(_ s: NSMenuItem) { audio.muted.toggle(); s.state = audio.muted ? .on : .off }
 
     func menu() -> NSMenu {
-        let barra = NSMenu(), t = nombreApp
-        func menu(_ n: String, _ f: (NSMenu) -> Void) { let i = NSMenuItem(), m = NSMenu(title: n); f(m); i.submenu = m; barra.addItem(i) }
+        let bar = NSMenu(), t = appName
+        func menu(_ n: String, _ f: (NSMenu) -> Void) { let i = NSMenuItem(), m = NSMenu(title: n); f(m); i.submenu = m; bar.addItem(i) }
         menu(t) { m in
             m.addItem(withTitle: L("About \(t)", "Acerca de \(t)"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
             m.addItem(.separator())
@@ -164,21 +165,21 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate {
             m.addItem(withTitle: L("Quit \(t)", "Salir de \(t)"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
         menu(L("Game", "Juego")) { m in
-            if !llevaJuego { m.addItem(withTitle: L("Open…", "Abrir…"), action: #selector(elegir(_:)), keyEquivalent: "o").target = self }
-            m.addItem(withTitle: L("Mute", "Silenciar"), action: #selector(silenciar(_:)), keyEquivalent: "m").target = self
+            if !hasBundledGame { m.addItem(withTitle: L("Open…", "Abrir…"), action: #selector(choose(_:)), keyEquivalent: "o").target = self }
+            m.addItem(withTitle: L("Mute", "Silenciar"), action: #selector(silence(_:)), keyEquivalent: "m").target = self
         }
         menu(L("View", "Visualización")) { m in
             let i = m.addItem(withTitle: L("Full Screen", "Pantalla completa"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
             i.keyEquivalentModifierMask = [.command, .control]
         }
-        menu(L("Help", "Ayuda")) { m in m.addItem(withTitle: L("How it works", "Cómo se usa"), action: #selector(ayuda(_:)), keyEquivalent: "?").target = self }
-        return barra
+        menu(L("Help", "Ayuda")) { m in m.addItem(withTitle: L("How it works", "Cómo se usa"), action: #selector(showHelp(_:)), keyEquivalent: "?").target = self }
+        return bar
     }
 }
 
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-let delegado = Delegado()
-app.mainMenu = delegado.menu()
-app.delegate = delegado
+let appDelegate = AppDelegate()
+app.mainMenu = appDelegate.menu()
+app.delegate = appDelegate
 app.run()

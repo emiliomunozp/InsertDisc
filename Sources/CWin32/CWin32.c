@@ -37,7 +37,7 @@ static void openPath(const wchar_t *w) {
     if (s) { WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL); cb.open(s); free(s); }
 }
 
-// ---- Dibujo ----------------------------------------------------------------
+// ---- Drawing ---------------------------------------------------------------
 
 static RECT zone(void) {
     RECT c; GetClientRect(win, &c);
@@ -86,7 +86,7 @@ void rp_beep(void) { MessageBeep(MB_OK); }
 void rp_choose(void) { PostMessageW(win, WM_COMMAND, ID_OPEN, 0); }
 void rp_close(void) { PostMessageW(win, WM_CLOSE, 0, 0); }
 
-// ---- Impresión -------------------------------------------------------------
+// ---- Printing --------------------------------------------------------------
 
 typedef struct { int w, h; uint32_t px[1]; } page;
 void rp_print(const uint32_t *p, int w, int h) {
@@ -115,7 +115,7 @@ static void print(page *g) {
     free(g);
 }
 
-// ---- Texto -----------------------------------------------------------------
+// ---- Text ------------------------------------------------------------------
 
 int rp_text(const char *t, int w, int h, int size, int bold, int italic, int align, uint8_t *out) {
     uint32_t *px = NULL; BITMAPINFO b = header(w, h);
@@ -135,7 +135,7 @@ int rp_text(const char *t, int w, int h, int size, int bold, int italic, int ali
     return 1;
 }
 
-// ---- Sonido: mezclador de 9 canales a 44,1 kHz ------------------------------
+// ---- Sound: 9-channel mixer at 44.1 kHz ------------------------------------
 
 #define RATE 44100
 #define BLOCK 1024
@@ -175,7 +175,7 @@ static DWORD WINAPI audioThread(LPVOID q) {
     HANDLE ev = CreateEventW(NULL, FALSE, FALSE, NULL);
     while (audioOn) {
         HWAVEOUT h;
-        // Sin altavoces se sigue intentando: pueden conectarse más tarde.
+        // Keep trying without speakers: they may be plugged in later.
         if (waveOutOpen(&h, WAVE_MAPPER, &f, (DWORD_PTR)ev, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) { Sleep(1000); continue; }
         WAVEHDR hd[BLOCKS]; memset(hd, 0, sizeof hd);
         int ok = 1;
@@ -216,7 +216,7 @@ void rp_volume(int c, float v) {
     EnterCriticalSection(&alock); voices[c].vol = v; LeaveCriticalSection(&alock);
 }
 
-// ---- Ventana ---------------------------------------------------------------
+// ---- Window ----------------------------------------------------------------
 
 static void mods(void) { cb.mods(GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_MENU) < 0); }
 static void mouse(int kind, LPARAM l) {
@@ -228,7 +228,7 @@ static void mouse(int kind, LPARAM l) {
 }
 static void choose(void) {
     wchar_t p[32768] = L"", *f = wide(st.filter);
-    for (wchar_t *q = f; *q; q++) if (*q == L'|') *q = 0;   // «Juegos|*.exe|» → lista terminada en doble cero
+    for (wchar_t *q = f; *q; q++) if (*q == L'|') *q = 0;   // "Games|*.exe|" becomes a double-null-terminated list
     OPENFILENAMEW o; memset(&o, 0, sizeof o);
     o.lStructSize = sizeof o; o.hwndOwner = win; o.lpstrFile = p; o.nMaxFile = 32768; o.lpstrFilter = f;
     o.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_EXPLORER | OFN_NOCHANGEDIR;

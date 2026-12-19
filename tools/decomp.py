@@ -1,5 +1,5 @@
-"""Pasa el Lingo compilado de películas .DXR a pseudocódigo legible.
-Uso: python3 decomp.py <carpeta con .DXR> <carpeta de salida>"""
+"""Turns the compiled Lingo of .DXR movies into readable pseudocode.
+Usage: python3 decomp.py <folder with .DXR files> <output folder>"""
 import sys,glob,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rifx import Movie; import lingo
@@ -53,16 +53,16 @@ def dec(S,h):
     return o
 if __name__=='__main__':
     if len(sys.argv)!=3: sys.exit(__doc__)
-    entrada,salida=sys.argv[1:]; os.makedirs(salida,exist_ok=True)
-    for f in sorted(glob.glob(os.path.join(entrada,'**','*.DXR'),recursive=True)):
+    source,dest=sys.argv[1:]; os.makedirs(dest,exist_ok=True)
+    for f in sorted(glob.glob(os.path.join(source,'**','*.DXR'),recursive=True)):
         m=Movie(open(f,'rb').read());o=[]
-        nombres=[i for i in m.find('Lnam') if m.res[i][1]]
-        if not nombres: continue
-        N=lingo.names(m.chunk(nombres[-1]))
+        names=[i for i in m.find('Lnam') if m.res[i][1]]
+        if not names: continue
+        N=lingo.names(m.chunk(names[-1]))
         for i in m.find('Lscr'):
             if not m.res[i][1]: continue
             S=lingo.script(m.chunk(i),N)
             for h in S['handlers']:
                 o.append('[%d:%d] on %s %s'%(S['cast']>>16,S['cast']&65535,h['name'],','.join(h['args'])))
                 o+=dec(S,h)
-        open(os.path.join(salida,os.path.basename(f)[:-4]+'.txt'),'w').write('\n'.join(o))
+        open(os.path.join(dest,os.path.basename(f)[:-4]+'.txt'),'w').write('\n'.join(o))

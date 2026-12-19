@@ -1,6 +1,6 @@
 import Foundation
 
-/// Lectura segura big-endian: fuera de rango devuelve 0.
+/// Safe big-endian reads: out of range returns 0.
 public struct Bytes {
     let d: [UInt8]
     init(_ d: [UInt8]) { self.d = d }
@@ -14,23 +14,23 @@ public struct Bytes {
         let a = max(0, min(o, d.count)), b = max(a, min(o + n, d.count))
         return Bytes(Array(d[a..<b]))
     }
-    func text(_ o: Int, _ n: Int) -> String { textoWindows(sub(o, n).d) }
+    func text(_ o: Int, _ n: Int) -> String { windowsText(sub(o, n).d) }
 }
 
-func textoWindows(_ b: [UInt8]) -> String {
+func windowsText(_ b: [UInt8]) -> String {
     var b = b
     while b.last == 0 { b.removeLast() }
     return String(bytes: b, encoding: .windowsCP1252) ?? String(b.map { Character(UnicodeScalar($0)) })
 }
 
-/// Contenedor RIFX de una película de Director 4/5.
-final class ArchivoRIFX {
+/// RIFX container of a Director 4/5 movie.
+final class RIFXFile {
     let b: Bytes
     private(set) var res: [(tag: String, len: Int, off: Int)] = []
-    private(set) var hijos: [Int: [String: Int]] = [:]
+    private(set) var children: [Int: [String: Int]] = [:]
 
-    /// `base`: dónde empieza la película dentro de `data` (distinto de 0 en los proyectores .EXE).
-    /// Las películas guardadas en Windows llevan el índice en little-endian; los datos siempre van en big-endian.
+    /// `base`: where the movie starts inside `data` (not 0 in .EXE projectors).
+    /// Movies saved on Windows have a little-endian index; the contents are always big-endian.
     init?(_ data: [UInt8], base: Int = 0) {
         b = Bytes(data)
         let le = b.tag(base) == "XFIR", b = self.b
@@ -46,22 +46,22 @@ final class ArchivoRIFX {
             let o = mm + 8 + hl + i * el
             res.append((tag(o), u32(b, o + 4), u32(b, o + 8)))
         }
-        for i in todos("KEY*") {
+        for i in all("KEY*") {
             let k = chunk(i), es = u16(k, 0)
             for j in 0..<min(u32(k, 8), k.count / max(es, 1)) {
                 let p = 12 + j * es, t = k.tag(p + 8)
-                hijos[u32(k, p + 4), default: [:]][le ? String(t.reversed()) : t] = u32(k, p)
+                children[u32(k, p + 4), default: [:]][le ? String(t.reversed()) : t] = u32(k, p)
             }
         }
     }
-    func todos(_ t: String) -> [Int] { res.indices.filter { res[$0].tag == t && res[$0].len > 0 } }
-    func ultimo(_ t: String) -> Bytes? { todos(t).last.map(chunk) }
+    func all(_ t: String) -> [Int] { res.indices.filter { res[$0].tag == t && res[$0].len > 0 } }
+    func last(_ t: String) -> Bytes? { all(t).last.map(chunk) }
     func chunk(_ i: Int) -> Bytes {
         guard res.indices.contains(i) else { return Bytes([]) }
         return b.sub(res[i].off + 8, res[i].len)
     }
-    func hijo(_ padre: Int, _ t: String) -> Bytes? {
-        guard let i = hijos[padre]?[t], res.indices.contains(i), res[i].tag == t, res[i].len > 0 else { return nil }
+    func child(_ parent: Int, _ t: String) -> Bytes? {
+        guard let i = children[parent]?[t], res.indices.contains(i), res[i].tag == t, res[i].len > 0 else { return nil }
         return chunk(i)
     }
 }

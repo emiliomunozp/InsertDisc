@@ -20,11 +20,11 @@ jobs:
         run: swift build -c release
       - name: Engine test
         run: |
-          $p = ".build\release\Pruebas.exe"
+          $p = ".build\release\TestRunner.exe"
           mkdir shots | Out-Null
-          & $p demo\DEMO.DIR ABRIR t:0.5 f:shots\engine1.png c:320,190 t:0.5 f:shots\engine2.png | Tee-Object -Variable o
+          & $p demo\DEMO.DIR OPEN t:0.5 f:shots\engine1.png c:320,190 t:0.5 f:shots\engine2.png | Tee-Object -Variable o
           if (-not ($o -match 'DEMO.DIR c2')) { throw 'the click did not reach frame 2' }
-          & $p PORTADA shots\home.png
+          & $p START shots\home.png
       - name: Package
         run: |
           $d = "InsertDisc"; mkdir $d | Out-Null

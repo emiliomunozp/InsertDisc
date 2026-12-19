@@ -4,29 +4,29 @@
 #   ./build-mac.sh <game.json> <game dir>   private copy with your own game inside (do not distribute it)
 set -e
 cd "$(dirname "$0")"
-FICHA=$1; DATOS=$2; NOMBRE=InsertDisc; ID=io.github.emiliomunozp.insertdisc; ICONO=icon.png
-if [[ -n "$FICHA" ]]; then
-  [[ -d "$DATOS" ]] || { echo "Missing game folder"; exit 1; }
-  NOMBRE=$(plutil -extract title raw "$FICHA"); ID="$ID.${${FICHA:h}:t:l}"
-  [[ -f "${FICHA:h}/icon.png" ]] && ICONO="${FICHA:h}/icon.png"
+GAME_JSON=$1; GAME_DIR=$2; NAME=InsertDisc; ID=io.github.emiliomunozp.insertdisc; ICON=icon.png
+if [[ -n "$GAME_JSON" ]]; then
+  [[ -d "$GAME_DIR" ]] || { echo "Missing game folder"; exit 1; }
+  NAME=$(plutil -extract title raw "$GAME_JSON"); ID="$ID.${${GAME_JSON:h}:t:l}"
+  [[ -f "${GAME_JSON:h}/icon.png" ]] && ICON="${GAME_JSON:h}/icon.png"
 fi
 swift build -c release --arch arm64 --arch x86_64 --product InsertDisc
 BIN=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
-APP="Apps/$NOMBRE.app"; TMP=$(mktemp -d); C="$TMP/c/Contents"
+APP="Apps/$NAME.app"; TMP=$(mktemp -d); C="$TMP/c/Contents"
 mkdir -p "$C/MacOS" "$C/Resources" "$TMP/i.iconset" Apps
 cp "$BIN/InsertDisc" "$C/MacOS/"
-[[ -z "$DATOS" ]] || cp -R "$DATOS" "$C/Resources/Game"
+[[ -z "$GAME_DIR" ]] || cp -R "$GAME_DIR" "$C/Resources/Game"
 for s in 16 32 128 256 512; do
-  sips -z $s $s "$ICONO" --out "$TMP/i.iconset/icon_${s}x$s.png" >/dev/null
-  sips -z $((s*2)) $((s*2)) "$ICONO" --out "$TMP/i.iconset/icon_${s}x$s@2x.png" >/dev/null
+  sips -z $s $s "$ICON" --out "$TMP/i.iconset/icon_${s}x$s.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$ICON" --out "$TMP/i.iconset/icon_${s}x$s@2x.png" >/dev/null
 done
 iconutil -c icns "$TMP/i.iconset" -o "$C/Resources/icon.icns"
 cat > "$C/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>$NOMBRE</string>
-<key>CFBundleDisplayName</key><string>$NOMBRE</string>
+<key>CFBundleName</key><string>$NAME</string>
+<key>CFBundleDisplayName</key><string>$NAME</string>
 <key>CFBundleIdentifier</key><string>$ID</string>
 <key>CFBundleExecutable</key><string>InsertDisc</string>
 <key>CFBundleIconFile</key><string>icon</string>
@@ -40,8 +40,9 @@ cat > "$C/Info.plist" <<P
 <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
 </dict></plist>
 P
-if [[ -n "$FICHA" ]]; then
-  plutil -insert GameHelp -string "$(plutil -extract help raw "$FICHA")" "$C/Info.plist"
+if [[ -n "$GAME_JSON" ]]; then
+  plutil -insert GameHelp -string "$(plutil -extract help raw "$GAME_JSON")" "$C/Info.plist"
+  if ES=$(plutil -extract help_es raw "$GAME_JSON" 2>/dev/null); then plutil -insert GameHelpES -string "$ES" "$C/Info.plist"; fi
 else
   plutil -insert CFBundleDocumentTypes -json '[{"CFBundleTypeName":"Director game","CFBundleTypeRole":"Viewer","LSHandlerRank":"Alternate","CFBundleTypeExtensions":["exe","EXE","dxr","DXR","dir","DIR"]}]' "$C/Info.plist"
 fi

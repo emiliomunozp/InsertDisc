@@ -1,4 +1,5 @@
 {
   "title": "El Mundo de Ozzie",
-  "help": "Haz clic en los objetos de cada escena para ver sus animaciones.\n\nMayús + clic en un objeto abre su experimento o su juego (la lupa, el puzle, el trofeo, la cera de colores, el camión…).\n\nBarra espaciadora: salta la introducción de una escena.\nMayús + clic en un lugar del mapa: entra sin ver la introducción.\n\nLa ambulancia muestra la ayuda y las señales llevan al mapa."
+  "help": "Click the objects in each scene to see their animations.\n\nShift + click on an object opens its experiment or its game (the magnifying glass, the puzzle, the trophy, the crayon, the truck…).\n\nSpace bar: skips a scene's introduction.\nShift + click on a place on the map: enters without the introduction.\n\nThe ambulance shows the help, and the signs lead to the map.",
+  "help_es": "Haz clic en los objetos de cada escena para ver sus animaciones.\n\nMayús + clic en un objeto abre su experimento o su juego (la lupa, el puzle, el trofeo, la cera de colores, el camión…).\n\nBarra espaciadora: salta la introducción de una escena.\nMayús + clic en un lugar del mapa: entra sin ver la introducción.\n\nLa ambulancia muestra la ayuda y las señales llevan al mapa."
 }
