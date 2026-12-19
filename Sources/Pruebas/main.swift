@@ -5,7 +5,7 @@
 import Foundation
 import DirectorCore
 
-setvbuf(stdout, nil, _IOLBF, 0)
+setvbuf(stdout, nil, _IOLBF, 4096)
 let a = CommandLine.arguments
 var imagen: ([UInt8], Int, Int) = ([], 0, 0)
 guard a.count > 2 else { print("uso: Pruebas <carpeta> <PELICULA> [órdenes]\n     Pruebas <juego.exe> ABRIR [órdenes]"); exit(2) }

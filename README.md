@@ -1,68 +1,73 @@
-<img src="Motor/icono.png" width="128" alt="">
+<img src="icon.png" width="128" alt="">
 
-# MuseOS
+# InsertDisc
 
-**Un motor nativo para macOS que vuelve a hacer funcionar juegos de los 90 hechos con Macromedia Director.**
+**Opens 1990s CD-ROM games made with Macromedia Director on today's Macs and Windows PCs.**
 
-*A native macOS engine that brings 1990s Macromedia Director games back to life. You need your own copy of the game: no game files are included.*
+[Español](README.es.md) · [Download](https://github.com/emiliomunozp/InsertDisc/releases)
 
-## Para qué vale
+<img src="screenshot.png" width="480" alt="InsertDisc's start window, drawn like an old Windows 3.1 program, with a pixelated CD and an Open button">
 
-Muchos juegos educativos en CD-ROM de los 90 se hicieron con Macromedia Director. Eran programas de 16 bits para Windows 3.1 o para los Mac clásicos, y los ordenadores actuales ya no pueden abrirlos.
+## What it is for
 
-MuseOS lee los archivos originales del juego (`.DXR`) y los ejecuta en un Mac actual, sin emulador ni máquina virtual. Interpreta los gráficos, los sonidos, las animaciones y la lógica, que está escrita en Lingo, el lenguaje de Director.
+Many children's and educational CD-ROMs of the 90s were made with Macromedia Director. They were 16-bit programs for Windows 3.1 or classic Macs, and current computers can no longer run them.
 
-El proyecto nace del cariño a esos juegos. No tiene ánimo de lucro.
+InsertDisc reads the game's original files and plays them in a normal window: graphics, sound, animation, and the game logic written in Lingo, Director's scripting language. It is not an emulator or a virtual machine, and it needs no old Windows.
 
-## Aquí no hay ningún juego
+This is a non-profit project, made out of fondness for those games.
 
-Este repositorio contiene solo código propio. **No incluye gráficos, sonidos, guiones ni ejecutables de ningún juego, y no ayuda a conseguirlos.** Necesitas tu propia copia original.
+## How to use it
 
-## Estado
+1. Open InsertDisc.
+2. Click **Open…** and choose the game's original `.EXE`, in its folder or on its CD. You can also drag it onto the window.
 
-De momento se ha probado con un único juego:
+That's it. If the game has no `.EXE`, choose its first `.DIR` or `.DXR` movie. To try the app without a game, open `DEMO.DIR`.
 
-| Juego | Versión | Estado |
+The apps are not signed with a paid certificate, so the first time you will see a warning:
+
+- **Windows:** "More info" → "Run anyway". Unzip the whole folder and keep the files together.
+- **macOS 13 or later:** open it once, then go to System Settings → Privacy & Security → "Open Anyway".
+
+## No games here
+
+This repository contains only original code and drawings. **It does not include graphics, sound, scripts or programs from any game, and it does not help you get them.** You need your own original copy.
+
+## Which games work
+
+| Game | Tested version | Status |
 |---|---|---|
-| *El Mundo de Ozzie* (*Ozzie's World*), Digital Impact | Edición española para Windows, Director 5 | Los 25 minijuegos se completan en las pruebas automáticas. Falta repasar a mano la app: imagen, sonido e impresión |
+| *Ozzie's World* (*El Mundo de Ozzie*), Digital Impact | Spanish edition for Windows, Director 5 | Opens from its original `.EXE`. All 25 minigames can be completed in automated tests on macOS. Not yet played through by hand, and not yet tried on Windows |
 
-Otros juegos de Director 5 podrían funcionar en parte, pero lo normal es que les falten funciones: el motor implementa lo que usa Ozzie. No admite vídeo digital, Xtras ni paletas propias.
+It is the only game tested so far. Other **Director 5** games may open, but expect missing pieces: the engine implements what Ozzie needs. Director 3, 4, 6 and later, digital video, Xtras and custom palettes are not supported yet.
 
-## Cómo se usa
+In *Ozzie's World*, **Shift + click** on an object opens its experiment or minigame, and the **space bar** skips the introductions.
 
-Hacen falta macOS 13 o posterior y Xcode.
+## Building
 
-```bash
-./construir.sh Ozzie
-```
-
-La app se crea en la carpeta `Apps`. Al abrirla por primera vez te pide la carpeta o el CD del juego, y lo recuerda.
-
-Para añadir otro juego, crea `Juegos/<Nombre>/juego.json` con su título, la película de inicio y un texto de ayuda.
-
-### En El Mundo de Ozzie
-
-- **Mayús + clic** en un objeto abre su experimento o su minijuego.
-- La **barra espaciadora** salta las introducciones.
-
-## Cómo está hecho
-
-- `Motor/Sources/DirectorCore`: lectura de los archivos RIFX, reparto, partitura, dibujo y máquina virtual de Lingo.
-- `Motor/Sources/JuegoApp`: la app de macOS (ventana, sonido, impresión).
-- `Motor/Sources/Pruebas`: ejecuta un juego sin ventana y con reloj simulado, e incluye jugadores automáticos para los minijuegos de Ozzie.
-- `herramientas`: utilidades en Python para estudiar los archivos.
+macOS, with Xcode:
 
 ```bash
-cd Motor
-swift run -c release Pruebas <carpeta del juego> GANAR
+./build-mac.sh
 ```
 
-El código se ha escrito con la ayuda de Claude, de Anthropic.
+Windows, with [Swift](https://www.swift.org/install/windows/) and Visual Studio:
 
-## Derechos
+```
+cd windows && rc /fo app.res app.rc && cd ..
+swift build -c release
+```
 
-El código se publica con [licencia MIT](LICENSE), que cubre solo este código.
+- `Sources/DirectorCore`: the engine (file format, score, drawing, Lingo virtual machine), shared by both systems.
+- `Sources/MacApp`, `Sources/WindowsApp`, `Sources/CWin32`: each system's window, sound and printing.
+- `Sources/Pruebas`: runs a game without a window, on a simulated clock.
+- `tools`: Python utilities to study the files and to build the demo.
 
-*Ozzie's World*, sus personajes y sus contenidos pertenecen a sus titulares. Macromedia Director es una marca de Adobe. Este proyecto no está afiliado a ninguno de ellos ni cuenta con su respaldo.
+The code was written with the help of Claude, by Anthropic. Comments are in Spanish.
 
-Si tienes derechos sobre alguno de estos juegos y quieres comentar algo, abre una incidencia (*issue*) en este repositorio.
+## Rights
+
+The code is released under the [MIT License](LICENSE), which covers only this repository.
+
+*Ozzie's World*, its characters and its contents belong to their owners. Macromedia Director is a trademark of Adobe. This project is not affiliated with or endorsed by any of them.
+
+If you hold rights to one of these games and want to discuss anything, please open an issue.
