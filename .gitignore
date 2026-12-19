@@ -1,0 +1,18 @@
+# Lista blanca: solo se publica lo que aparece aquí.
+# Así no puede colarse ningún archivo de los juegos originales.
+*
+!.gitignore
+!README.md
+!LICENSE
+!construir.sh
+!Motor/
+!Motor/Package.swift
+!Motor/icono.png
+!Motor/Sources/
+!Motor/Sources/**
+!herramientas/
+!herramientas/*.py
+!Juegos/
+!Juegos/*/
+!Juegos/*/juego.json
+.DS_Store
