@@ -25,7 +25,7 @@ public struct Game {
         let b = [UInt8](d)
         guard let p = Game.findMovie(b), let a = RIFXFile(b, base: p), let cf = a.last("VWCF") else { throw Failure.notDirector }
         let v = cf.u16(36)
-        guard (0x4b1..<0x4c2).contains(v) else { throw Failure.version(v) }
+        guard (0x45b..<0x4c2).contains(v) else { throw Failure.version(v) }
         data = b; base = p; folder = u.deletingLastPathComponent()
         name = u.lastPathComponent.uppercased(); title = u.deletingPathExtension().lastPathComponent
     }

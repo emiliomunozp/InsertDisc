@@ -3,7 +3,8 @@ import Foundation
 /// Safe big-endian reads: out of range returns 0.
 public struct Bytes {
     let d: [UInt8]
-    init(_ d: [UInt8]) { self.d = d }
+    let mac: Bool   // its texts use the Mac character set
+    init(_ d: [UInt8], mac: Bool = false) { self.d = d; self.mac = mac }
     var count: Int { d.count }
     func u8(_ o: Int) -> Int { o >= 0 && o < d.count ? Int(d[o]) : 0 }
     func u16(_ o: Int) -> Int { u8(o) << 8 | u8(o + 1) }
@@ -12,11 +13,12 @@ public struct Bytes {
     func i32(_ o: Int) -> Int { Int(Int32(truncatingIfNeeded: u32(o))) }
     func sub(_ o: Int, _ n: Int) -> Bytes {
         let a = max(0, min(o, d.count)), b = max(a, min(o + n, d.count))
-        return Bytes(Array(d[a..<b]))
+        return Bytes(Array(d[a..<b]), mac: mac)
     }
-    func text(_ o: Int, _ n: Int) -> String { windowsText(sub(o, n).d) }
+    func text(_ o: Int, _ n: Int) -> String { mac ? macText(sub(o, n).d) : windowsText(sub(o, n).d) }
 }
 
+private func macText(_ b: [UInt8]) -> String { String(bytes: b.prefix(b.count - b.reversed().prefix { $0 == 0 }.count), encoding: .macOSRoman) ?? windowsText(b) }
 func windowsText(_ b: [UInt8]) -> String {
     var b = b
     while b.last == 0 { b.removeLast() }
@@ -25,7 +27,7 @@ func windowsText(_ b: [UInt8]) -> String {
 
 /// RIFX container of a Director 4/5 movie.
 final class RIFXFile {
-    let b: Bytes
+    private(set) var b: Bytes
     private(set) var res: [(tag: String, len: Int, off: Int)] = []
     private(set) var children: [Int: [String: Int]] = [:]
 
@@ -53,6 +55,8 @@ final class RIFXFile {
                 children[u32(k, p + 4), default: [:]][le ? String(t.reversed()) : t] = u32(k, p)
             }
         }
+        // Director 4 on the Mac wrote its own character set; Director 5 games are fine with the Windows one.
+        if !le, let v = last("VWCF")?.u16(36), v < 0x4b1 { self.b = Bytes(data, mac: true) }
     }
     func all(_ t: String) -> [Int] { res.indices.filter { res[$0].tag == t && res[$0].len > 0 } }
     func last(_ t: String) -> Bytes? { all(t).last.map(chunk) }

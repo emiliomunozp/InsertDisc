@@ -3,9 +3,8 @@ import DirectorCore
 
 let T = Strings.current
 
-let paletteRGBA: [UInt32] = Palette.mac.map { UInt32($0.0) | UInt32($0.1) << 8 | UInt32($0.2) << 16 | 0xff00_0000 }
-
-func makeImage(_ p: [UInt8], _ w: Int, _ h: Int) -> CGImage? {
+func makeImage(_ p: [UInt8], _ w: Int, _ h: Int, _ c: Colors = .mac) -> CGImage? {
+    let paletteRGBA: [UInt32] = c.rgb.map { UInt32($0.0) | UInt32($0.1) << 8 | UInt32($0.2) << 16 | 0xff00_0000 }
     var px = [UInt32](repeating: 0, count: w * h)
     for i in 0..<min(px.count, p.count) { px[i] = paletteRGBA[Int(p[i])] }
     let d = px.withUnsafeBytes { Data($0) }
@@ -19,7 +18,29 @@ final class StageView: NSView {
     var onDrop: ((URL) -> Void)?
     var onPress: ((Int, Int, Bool) -> Void)?   // only on the start screen
     private let canvas = CALayer()
-    var cursor = NSCursor.arrow { didSet { window?.invalidateCursorRects(for: self) } }
+    var gameCursor = Cursor.arrow { didSet { window?.invalidateCursorRects(for: self) } }
+    private let noCursor = NSCursor(image: NSImage(size: NSSize(width: 16, height: 16)), hotSpot: .zero)
+    private var shape: NSCursor {
+        switch gameCursor {
+        case .hidden: return noCursor
+        case .cross: return .crosshair
+        case .picture(let p) where p.points.count == 256: return drawn(p)
+        default: return .arrow
+        }
+    }
+    /// The game's own cursor, as big as the rest of its pixels.
+    private func drawn(_ p: CursorPicture) -> NSCursor {
+        let k = max(1, min(4, bounds.width / 640))
+        let i = NSImage(size: NSSize(width: 16 * k, height: 16 * k), flipped: true) { _ in
+            NSGraphicsContext.current?.shouldAntialias = false
+            for (n, v) in p.points.enumerated() where v != 0 {
+                (v == 1 ? NSColor.white : .black).setFill()
+                NSRect(x: CGFloat(n % 16) * k, y: CGFloat(n / 16) * k, width: k, height: k).fill()
+            }
+            return true
+        }
+        return NSCursor(image: i, hotSpot: NSPoint(x: CGFloat(p.x) * k, y: CGFloat(p.y) * k))
+    }
     private var width = 640.0, height = 480.0
 
     init() {
@@ -54,7 +75,7 @@ final class StageView: NSView {
         DispatchQueue.main.async { self.onDrop?(u) }
         return true
     }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: shape) }
 
     private func point(_ e: NSEvent) -> (Int, Int) {
         let p = convert(e.locationInWindow, from: nil), z = area
@@ -76,12 +97,12 @@ final class StageView: NSView {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let audio = Audio()
+    private let saves = SaveMenu(language: Strings.language)
     private var session: Session?, pendingURL: URL?
     private var window: NSWindow!
     private let stageView = StageView()
-    private let hidden = NSCursor(image: NSImage(size: NSSize(width: 16, height: 16)), hotSpot: .zero)
     private let lock = NSLock()
-    private var latest: ([UInt8], Int, Int)?
+    private var latest: ([UInt8], Int, Int, Colors)?
     private var pending = false
     /// Private copy: the app has the game inside, with its title and help.
     private let bundledGame = Bundle.main.resourceURL!.appendingPathComponent("Game")
@@ -120,18 +141,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             a.beginSheetModal(for: window); return
         }
         session?.halt()
+        saves.window = window
+        saves.folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "InsertDisc").appendingPathComponent("Saves").appendingPathComponent(game.title)
         let s = Session(game, audio: audio), player = s.player
         session = s; stageView.player = player
-        lock.lock(); latest = nil; lock.unlock(); stageView.show(nil); stageView.cursor = .arrow
+        lock.lock(); latest = nil; lock.unlock(); stageView.show(nil); stageView.gameCursor = .arrow
+        player.resumable = Bundle.main.infoDictionary?["GameResume"] as? [String: String] ?? [:]
         window.title = hasBundledGame ? appName : game.title
-        player.onPresent = { [weak self, weak player] p, w, h in
+        player.onPresent = { [weak self, weak player] p, w, h, c in
             guard let self else { return }
-            lock.lock(); latest = (p, w, h); let ya = pending; pending = true; lock.unlock()
+            lock.lock(); latest = (p, w, h, c); let ya = pending; pending = true; lock.unlock()
             if !ya { DispatchQueue.main.async { self.refresh(player) } }
         }
-        player.onCursor = { [weak self] c in DispatchQueue.main.async { guard let self else { return }; self.stageView.cursor = c == .hidden ? self.hidden : .arrow } }
+        saves.capture = { [weak player] done in if let player { player.save(done) } else { done(nil) } }
+        saves.restore = { [weak player] d, done in if let player { player.load(saved: d, done) } else { done(false) } }
+        saves.picture = { [weak self] in
+            guard let self else { return nil }
+            self.lock.lock(); let u = self.latest; self.lock.unlock()
+            return u.flatMap { makeImage($0.0, $0.1, $0.2, $0.3) }
+        }
+        player.onCursor = { [weak self] c in DispatchQueue.main.async { guard let self else { return }; self.stageView.gameCursor = c } }
         player.onBeep = { DispatchQueue.main.async { NSSound.beep() } }
-        player.onPrint = { [weak self] p, w, h in if let i = makeImage(p, w, h) { DispatchQueue.main.async { self?.printPage(i, w, h) } } }
+        player.onPrint = { [weak self] p, w, h, c in if let i = makeImage(p, w, h, c) { DispatchQueue.main.async { self?.printPage(i, w, h) } } }
         player.onMissing = { [weak self, weak player] n in DispatchQueue.main.async {
             guard let self, player === self.session?.player else { return }
             let a = NSAlert(); a.messageText = T.cannotOpen.with(game.title); a.informativeText = T.missing.with(n)
@@ -142,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func refresh(_ player: Player?) {
         lock.lock(); let u = latest; pending = false; lock.unlock()
-        if player === session?.player, let (p, w, h) = u, let i = makeImage(p, w, h) { stageView.show(i) }
+        if player === session?.player, let (p, w, h, c) = u, let i = makeImage(p, w, h, c) { stageView.show(i) }
     }
     private func printPage(_ i: CGImage, _ w: Int, _ h: Int) {
         let info = NSPrintInfo.shared.copy() as! NSPrintInfo
@@ -152,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSPrintOperation(view: v, printInfo: info).runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply { session?.player.stopped == false ? saves.quitting() : .terminateNow }
     func applicationWillTerminate(_ n: Notification) { session?.halt() }
 
     @objc func showHelp(_ s: Any?) {
@@ -175,6 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !hasBundledGame { m.addItem(withTitle: T.open, action: #selector(choose(_:)), keyEquivalent: "o").target = self }
             m.addItem(withTitle: T.mute, action: #selector(silence(_:)), keyEquivalent: "m").target = self
         }
+        saves.add(to: bar)
         menu(T.view) { m in
             let i = m.addItem(withTitle: T.fullScreen, action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
             i.keyEquivalentModifierMask = [.command, .control]

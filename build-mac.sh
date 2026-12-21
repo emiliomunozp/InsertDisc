@@ -10,10 +10,10 @@ if [[ -n "$GAME_JSON" ]]; then
   NAME=$(plutil -extract title raw "$GAME_JSON"); ID="$ID.${${GAME_JSON:h}:t:l}"
   [[ -f "${GAME_JSON:h}/icon.png" ]] && ICON="${GAME_JSON:h}/icon.png"
 fi
-swift build -c release --arch arm64 --arch x86_64 --product InsertDisc
-BIN=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
-APP="Apps/$NAME.app"; TMP=$(mktemp -d); C="$TMP/c/Contents"
-mkdir -p "$C/MacOS" "$C/Resources" "$TMP/i.iconset" Apps
+swift build -c release --scratch-path "${SCRATCH:-.build}" --arch arm64 --arch x86_64 --product InsertDisc
+BIN=$(swift build -c release --scratch-path "${SCRATCH:-.build}" --arch arm64 --arch x86_64 --show-bin-path)
+OUT=${OUT:-Apps}; APP="$OUT/$NAME.app"; TMP=$(mktemp -d); C="$TMP/c/Contents"
+mkdir -p "$C/MacOS" "$C/Resources" "$TMP/i.iconset" "$OUT"
 cp "$BIN/InsertDisc" "$C/MacOS/"
 [[ -z "$GAME_DIR" ]] || cp -R "$GAME_DIR" "$C/Resources/Game"
 for s in 16 32 128 256 512; do
@@ -35,7 +35,7 @@ cat > "$C/Info.plist" <<P
 <key>CFBundleVersion</key><string>2</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>es</string><string>fr</string><string>de</string><string>it</string><string>pt</string><string>ca</string></array>
-<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
 </dict></plist>
@@ -43,6 +43,7 @@ P
 if [[ -n "$GAME_JSON" ]]; then
   plutil -insert GameHelp -string "$(plutil -extract help raw "$GAME_JSON")" "$C/Info.plist"
   if ES=$(plutil -extract help_es raw "$GAME_JSON" 2>/dev/null); then plutil -insert GameHelpES -string "$ES" "$C/Info.plist"; fi
+  if R=$(plutil -extract resume json -o - "$GAME_JSON" 2>/dev/null); then plutil -insert GameResume -json "$R" "$C/Info.plist"; fi
 else
   plutil -insert CFBundleDocumentTypes -json '[{"CFBundleTypeName":"Director game","CFBundleTypeRole":"Viewer","LSHandlerRank":"Alternate","CFBundleTypeExtensions":["exe","EXE","dxr","DXR","dir","DIR"]}]' "$C/Info.plist"
 fi

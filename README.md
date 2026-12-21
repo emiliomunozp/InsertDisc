@@ -40,8 +40,14 @@ This repository contains only original code and drawings. **It does not include 
 | Game | Tested version | Status |
 |---|---|---|
 | *Ozzie's World* (*El Mundo de Ozzie*), Digital Impact | Spanish edition for Windows, Director 5 | Opens from its original `.EXE`. All 25 minigames can be completed in automated tests on macOS. Not yet played through by hand, and not yet tried on Windows |
+| *Hamsterland* | English and Spanish CD for Windows, Director 4, with QuickTime videos | Opens from its original `.EXE`. All 232 videos decode exactly like FFmpeg does. Every scene has been run in automated tests on macOS. Not yet played through by hand, and not yet tried on Windows |
+| *Los juegos lógicos de Gordi*, Compedia | Spanish edition for Windows, Director 4 | Runs in automated tests on macOS once the `SUPERM.INI` file that its installer used to write is in place. Not yet tried on Windows |
 
-It is the only game tested so far. Other **Director 5** games may open, but expect missing pieces: the engine implements what Ozzie needs. Director 3, 4, 6 and later, digital video, Xtras and custom palettes are not supported yet.
+Other **Director 4 and 5** games may open, but expect missing pieces: the engine implements what these games need. Director 3, 6 and later and Xtras are not supported yet. The only digital video supported is QuickTime with the *Graphics* (smc) and *Animation* (8-bit rle) codecs.
+
+The macOS app can save a game at any moment and continue it later, even when the original could not. The Windows app cannot do that yet.
+
+Director 4, video and saved games are newer than release 0.2.0: for now, build the app from the source code to get them.
 
 In *Ozzie's World*, **Shift + click** on an object opens its experiment or minigame, and the **space bar** skips the introductions.
 
@@ -71,6 +77,6 @@ The code was written with the help of Claude, by Anthropic.
 
 The code is released under the [MIT License](LICENSE), which covers only this repository.
 
-*Ozzie's World*, its characters and its contents belong to their owners. Macromedia Director is a trademark of Adobe. This project is not affiliated with or endorsed by any of them.
+The games named here, their characters and their contents belong to their owners. Macromedia Director is a trademark of Adobe. This project is not affiliated with or endorsed by any of them.
 
 If you hold rights to one of these games and want to discuss anything, please open an issue.

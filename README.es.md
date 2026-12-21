@@ -38,8 +38,14 @@ Este repositorio contiene solo código y dibujos propios. **No incluye gráficos
 | Juego | Versión probada | Estado |
 |---|---|---|
 | *El Mundo de Ozzie* (*Ozzie's World*), Digital Impact | Edición española para Windows, Director 5 | Se abre desde su `.EXE` original. Los 25 minijuegos se completan en las pruebas automáticas en macOS. Falta jugarlo entero a mano y probarlo en Windows |
+| *Hamsterland* | CD en inglés y español para Windows, Director 4, con vídeos QuickTime | Se abre desde su `.EXE` original. Los 232 vídeos se descodifican igual que con FFmpeg. Todas las escenas se han ejecutado en pruebas automáticas en macOS. Falta jugarlo entero a mano y probarlo en Windows |
+| *Los juegos lógicos de Gordi*, Compedia | Edición española para Windows, Director 4 | Funciona en las pruebas automáticas en macOS si está el archivo `SUPERM.INI` que escribía su instalador. Falta probarlo en Windows |
 
-Es el único juego probado. Otros juegos de **Director 5** pueden abrirse, pero lo normal es que les falten cosas: el motor implementa lo que necesita Ozzie. Todavía no admite Director 3, 4, 6 ni posteriores, vídeo digital, Xtras ni paletas propias.
+Otros juegos de **Director 4 y 5** pueden abrirse, pero lo normal es que les falten cosas: el motor implementa lo que necesitan estos juegos. Todavía no admite Director 3, 6 ni posteriores, ni Xtras. Del vídeo digital, solo QuickTime con los códecs *Graphics* (smc) y *Animation* (rle de 8 bits).
+
+La app de macOS puede guardar la partida en cualquier momento y continuarla después, aunque el juego original no lo permitiera. La de Windows todavía no.
+
+Director 4, los vídeos y el guardado son posteriores a la versión 0.2.0: de momento hay que compilar la app desde el código para tenerlos.
 
 En *El Mundo de Ozzie*, **Mayús + clic** en un objeto abre su experimento o su minijuego, y la **barra espaciadora** salta las introducciones.
 
@@ -47,6 +53,6 @@ En *El Mundo de Ozzie*, **Mayús + clic** en un objeto abre su experimento o su 
 
 Las instrucciones para compilar y la organización del código están en el [README en inglés](README.md#building).
 
-El código se publica con [licencia MIT](LICENSE), que cubre solo este repositorio. *Ozzie's World*, sus personajes y sus contenidos pertenecen a sus titulares. Macromedia Director es una marca de Adobe. Este proyecto no está afiliado a ninguno de ellos ni cuenta con su respaldo.
+El código se publica con [licencia MIT](LICENSE), que cubre solo este repositorio. Los juegos nombrados aquí, sus personajes y sus contenidos pertenecen a sus titulares. Macromedia Director es una marca de Adobe. Este proyecto no está afiliado a ninguno de ellos ni cuenta con su respaldo.
 
 Si tienes derechos sobre alguno de estos juegos y quieres comentar algo, abre una incidencia (*issue*).

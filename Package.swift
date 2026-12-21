@@ -23,6 +23,6 @@ targetList.append(.executableTarget(name: "MacApp", dependencies: ["DirectorCore
 
 let package = Package(
     name: "InsertDisc",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v12)],
     products: productList,
     targets: [.target(name: "DirectorCore", dependencies: systemDependencies, swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .release))])] + targetList)

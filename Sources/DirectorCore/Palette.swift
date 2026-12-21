@@ -13,12 +13,31 @@ public enum Palette {
         p.append((0, 0, 0))
         return p
     }()
-    static func nearest(_ r: Int, _ g: Int, _ b: Int) -> Int {
+}
+
+/// The 256 colors in use. Index 0 is white and 255 black, as in the files.
+public final class Colors {
+    public typealias RGB = (UInt8, UInt8, UInt8)
+    public static let mac = Colors(Palette.mac)
+    public let rgb: [RGB]
+    init(_ c: [RGB]) { rgb = c }
+    /// "CLUT" resource: 16-bit components.
+    convenience init?(clut c: Bytes) {
+        guard c.count >= 6 else { return nil }
+        self.init((0..<256).map { (UInt8(c.u8(6 * $0)), UInt8(c.u8(6 * $0 + 2)), UInt8(c.u8(6 * $0 + 4))) })
+    }
+    private var cache: [Int: UInt8] = [:]
+    func nearest(_ r: Int, _ g: Int, _ b: Int) -> UInt8 {
+        let k = r << 16 | g << 8 | b
+        if let x = cache[k] { return x }
         var best = 0, dist = Int.max
-        for (i, c) in mac.enumerated() {
+        for (i, c) in rgb.enumerated() {
             let a = Int(c.0) - r, e = Int(c.1) - g, f = Int(c.2) - b, d = a * a + e * e + f * f
             if d < dist { dist = d; best = i }
         }
-        return best
+        cache[k] = UInt8(best)
+        return UInt8(best)
     }
+    /// For each color of another palette, the closest one here.
+    func translation(from o: Colors) -> [UInt8] { o.rgb.map { nearest(Int($0.0), Int($0.1), Int($0.2)) } }
 }

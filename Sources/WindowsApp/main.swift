@@ -9,10 +9,10 @@ final class Audio: AudioOutput {
     func volume(_ c: Int, _ v: Float) { rp_volume(Int32(c), v) }
 }
 let audio = Audio()
-let paletteBGR: [UInt32] = Palette.mac.map { UInt32($0.2) | UInt32($0.1) << 8 | UInt32($0.0) << 16 }
+func paletteBGR(_ c: Colors) -> [UInt32] { c.rgb.map { UInt32($0.2) | UInt32($0.1) << 8 | UInt32($0.0) << 16 } }
 nonisolated(unsafe) var session: Session?
 
-func present(_ p: [UInt8], _ w: Int, _ h: Int) { p.map { paletteBGR[Int($0)] }.withUnsafeBufferPointer { rp_present($0.baseAddress, Int32(w), Int32(h)) } }
+func present(_ p: [UInt8], _ w: Int, _ h: Int, _ c: Colors = .mac) { let t = paletteBGR(c); p.map { t[Int($0)] }.withUnsafeBufferPointer { rp_present($0.baseAddress, Int32(w), Int32(h)) } }
 func showStart(_ pressed: Bool = false) { present(StartScreen.draw(pressed: pressed), StartScreen.w, StartScreen.h) }
 
 func openGame(_ path: String) {
@@ -23,8 +23,8 @@ func openGame(_ path: String) {
     rp_clear(); rp_title(game.title)
     let s = Session(game, audio: audio), player = s.player
     session = s
-    player.onPresent = present
-    player.onPrint = { p, w, h in p.map { paletteBGR[Int($0)] }.withUnsafeBufferPointer { rp_print($0.baseAddress, Int32(w), Int32(h)) } }
+    player.onPresent = { present($0, $1, $2, $3) }
+    player.onPrint = { p, w, h, c in let t = paletteBGR(c); p.map { t[Int($0)] }.withUnsafeBufferPointer { rp_print($0.baseAddress, Int32(w), Int32(h)) } }
     player.onCursor = { rp_cursor($0 == .hidden ? 1 : 0) }
     player.onMissing = { rp_error(Strings.current.missing.with($0)) }
     player.onBeep = { rp_beep() }
