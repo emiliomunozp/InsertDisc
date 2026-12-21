@@ -293,7 +293,8 @@ public final class Player {
     }
     /// Movies that are played inside one handler that never ends, and the handler that carries on with the game
     /// from its globals and sprites. Without it nothing could be saved in them.
-    public var resumable: [String: String] = [:]
+    /// These are the ones known so far (Hamsterland); an app with its own game inside can name others.
+    public var resumable = ["BUILDSP": "playGame", "BUILDEN": "playGame", "TRAWLSP": "playGame", "TRAWLEN": "playGame", "CANNEDSP": "Init", "CANNEDEN": "Init"]
     var resuming: String?, resumePoint: String?
 
     /// Runs one step of the loop. The engine thread calls it continuously.

@@ -147,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let s = Session(game, audio: audio), player = s.player
         session = s; stageView.player = player
         lock.lock(); latest = nil; lock.unlock(); stageView.show(nil); stageView.gameCursor = .arrow
-        player.resumable = Bundle.main.infoDictionary?["GameResume"] as? [String: String] ?? [:]
+        if let r = Bundle.main.infoDictionary?["GameResume"] as? [String: String] { player.resumable.merge(r) { $1 } }
         window.title = hasBundledGame ? appName : game.title
         player.onPresent = { [weak self, weak player] p, w, h, c in
             guard let self else { return }

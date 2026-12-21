@@ -43,9 +43,7 @@ Este repositorio contiene solo código y dibujos propios. **No incluye gráficos
 
 Otros juegos de **Director 4 y 5** pueden abrirse, pero lo normal es que les falten cosas: el motor implementa lo que necesitan estos juegos. Todavía no admite Director 3, 6 ni posteriores, ni Xtras. Del vídeo digital, solo QuickTime con los códecs *Graphics* (smc) y *Animation* (rle de 8 bits).
 
-La app de macOS puede guardar la partida en cualquier momento y continuarla después, aunque el juego original no lo permitiera. La de Windows todavía no.
-
-Director 4, los vídeos y el guardado son posteriores a la versión 0.2.0: de momento hay que compilar la app desde el código para tenerlos.
+La app de macOS puede guardar la partida y continuarla después, aunque el juego original no lo permitiera: está en el menú *Partida*. También hace copias automáticas. La de Windows todavía no.
 
 En *El Mundo de Ozzie*, **Mayús + clic** en un objeto abre su experimento o su minijuego, y la **barra espaciadora** salta las introducciones.
 

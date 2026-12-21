@@ -45,9 +45,7 @@ This repository contains only original code and drawings. **It does not include 
 
 Other **Director 4 and 5** games may open, but expect missing pieces: the engine implements what these games need. Director 3, 6 and later and Xtras are not supported yet. The only digital video supported is QuickTime with the *Graphics* (smc) and *Animation* (8-bit rle) codecs.
 
-The macOS app can save a game at any moment and continue it later, even when the original could not. The Windows app cannot do that yet.
-
-Director 4, video and saved games are newer than release 0.2.0: for now, build the app from the source code to get them.
+The macOS app can save a game and continue it later, even when the original could not: use the *Saved Games* menu. It also keeps automatic copies. The Windows app cannot do that yet.
 
 In *Ozzie's World*, **Shift + click** on an object opens its experiment or minigame, and the **space bar** skips the introductions.
 
